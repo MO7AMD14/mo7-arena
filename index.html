@@ -323,8 +323,11 @@ const COLORS = [["زيتي",[.32,.4,.26],"#526642"],["رمادي تكتيكي",[
 const PANTS = [[.2,.21,.24],[.34,.29,.2],[.24,.3,.2],[.12,.13,.15],[.46,.47,.5]];
 const SKINS = [[1,.82,.68],[.89,.67,.5],[.7,.49,.34],[.46,.3,.2]];
 
-// ---------- room codes (4 or 5 digits) & WebSocket verification ----------
+// ---------- room codes (4 or 5 digits) & WebSocket multiplayer sync ----------
 let wsClient = null, pendingVerify = null, isStartingMatch = false;
+const remotePlayers = new Map();
+let myNetId = null, netSyncT = 0;
+
 function makeRoomCode() {
   const digits = Math.random() < .5 ? 4 : 5;
   const min = digits === 4 ? 1000 : 10000;
@@ -357,7 +360,74 @@ function syncEntryUI() {
   }
 }
 
-function sendLobbyCommand(payload, timeoutMs = 6000) {
+function attachMultiplayerHandlers() {
+  if (!wsClient) return;
+  wsClient.onmessage = (ev) => {
+    let msg;
+    try { msg = JSON.parse(ev.data); } catch { return; }
+
+    if (pendingVerify && pendingVerify.onMessage) {
+      pendingVerify.onMessage(msg);
+    }
+
+    if (msg.type === "joined") {
+      myNetId = msg.id;
+      remotePlayers.clear();
+      (msg.players || []).forEach(p => {
+        remotePlayers.set(p.id, {
+          id: p.id,
+          name: p.name || "لاعب",
+          look: p.look || myLook(),
+          ...(p.state || { x:0, y:height(0,14), z:14, yaw:0, walk:0, hp:MAX_HP, shield:50 }),
+          flash: 0
+        });
+      });
+      hud();
+    } else if (msg.type === "player_joined" && msg.player && msg.player.id !== myNetId) {
+      const p = msg.player;
+      remotePlayers.set(p.id, {
+        id: p.id,
+        name: p.name || "لاعب",
+        look: p.look || myLook(),
+        ...(p.state || { x:0, y:height(0,14), z:14, yaw:0, walk:0, hp:MAX_HP, shield:50 }),
+        flash: 0
+      });
+      notify("دخل " + (p.name || "لاعب") + " الغرفة");
+      hud();
+    } else if (msg.type === "player_left") {
+      remotePlayers.delete(msg.id);
+      hud();
+    } else if (msg.type === "state" && msg.id !== myNetId) {
+      const rp = remotePlayers.get(msg.id);
+      if (rp) Object.assign(rp, { x:msg.x, y:msg.y, z:msg.z, yaw:msg.yaw, walk:msg.walk, hp:msg.hp, shield:msg.shield });
+    } else if (msg.type === "mp_shoot" && msg.from !== myNetId) {
+      tracers.push({ from:msg.fromPos, dir:msg.dir, len:msg.len || 40, at:0, color:msg.color || [1,.78,.3] });
+    } else if (msg.type === "mp_hit" && msg.targetId === myNetId) {
+      if (state !== "playing") return;
+      let dmg = Number(msg.dmg) || 15;
+      Sound.hurt();
+      if (P.shield > 0) { const t = Math.min(P.shield, dmg); P.shield -= t; dmg -= t; P.shHurt = .8; }
+      if (dmg > 0) { P.hp = Math.max(0, P.hp - dmg); P.hurt = .85; }
+      if (P.hp <= 0) {
+        if (wsClient && wsClient.readyState === WebSocket.OPEN) {
+          wsClient.send(JSON.stringify({ type: "mp_ko", killerId: msg.from }));
+        }
+        hud();
+        end(true);
+      } else {
+        hud();
+      }
+    } else if (msg.type === "mp_ko" && msg.killerId === myNetId) {
+      P.elims++; P.score += 100; SETTINGS.coins += 35; save(); updateCoinsUI(); Sound.kill();
+      const rp = remotePlayers.get(msg.from);
+      if (rp) rp.flash = .25;
+      notify("تم القضاء على لاعب أونلاين (+35 عملة)");
+      hud();
+    }
+  };
+}
+
+function sendLobbyCommand(payload, timeoutMs = 8000) {
   return new Promise((resolve, reject) => {
     let settled = false;
     const timer = setTimeout(() => {
@@ -378,6 +448,9 @@ function sendLobbyCommand(payload, timeoutMs = 6000) {
     try {
       if (!wsClient || wsClient.readyState === WebSocket.CLOSED) {
         wsClient = new WebSocket(SERVER_WS_URL);
+        attachMultiplayerHandlers();
+      } else if (!wsClient.onmessage) {
+        attachMultiplayerHandlers();
       }
       pendingVerify = {
         onMessage: (msg) => {
@@ -399,12 +472,8 @@ function sendLobbyCommand(payload, timeoutMs = 6000) {
       if (wsClient.readyState === WebSocket.OPEN) {
         sendNow();
       } else {
-        wsClient.onopen = sendNow;
-        wsClient.onmessage = (ev) => {
-          let msg; try { msg = JSON.parse(ev.data); } catch { return; }
-          if (pendingVerify && pendingVerify.onMessage) pendingVerify.onMessage(msg);
-        };
-        wsClient.onerror = () => finish(false, "تعذر الاتصال بالسيرفر الآن");
+        wsClient.addEventListener("open", sendNow, { once: true });
+        wsClient.addEventListener("error", () => finish(false, "تعذر الاتصال بالسيرفر الآن"), { once: true });
       }
     } catch (e) {
       finish(false, "تعذر فتح اتصال WebSocket");
@@ -741,22 +810,21 @@ function getItemMesh(item) {
 
 const R0 = new Float32Array(16), R1 = new Float32Array(16), R2 = new Float32Array(16);
 function drawHuman(x, y, z, yaw, look, walk = 0, fall = 0, roll = 0) {
+  const lk = look || myLook();
   M4.trs(R0, x, y, z, 0, yaw, 0);
   if (fall || roll) M4.mul(R0, R0.slice(), M4.trs(R1, 0, 0, 0, fall, 0, roll));
-  draw(H.torso, R0, look.shirt); draw(H.skin, R0, look.skin); draw(H.face, R0); draw(H.gear, R0);
-  if (VESTS[look.outfit]) draw(VESTS[look.outfit], R0);
-  if (HATS[look.hat]) draw(HATS[look.hat], R0);
-  if (look.hat !== "helmet" && look.hat !== "cap") draw(H.hair, R0);
-  if (look.pack) draw(packMesh, R0);
+  draw(H.torso, R0, lk.shirt); draw(H.skin, R0, lk.skin); draw(H.face, R0); draw(H.gear, R0);
+  if (VESTS[lk.outfit]) draw(VESTS[lk.outfit], R0);
+  if (HATS[lk.hat]) draw(HATS[lk.hat], R0);
+  if (lk.hat !== "helmet" && lk.hat !== "cap") draw(H.hair, R0);
+  if (lk.pack) draw(packMesh, R0);
   for (const i of [-1, 1]) {
     M4.mul(R2, R0, M4.trs(R1, i*.115, .92, 0, Math.sin(walk)*.55*i));
-    draw(H.leg, R2, look.pants); draw(H.boot, R2);
+    draw(H.leg, R2, lk.pants); draw(H.boot, R2);
   }
 }
 const myLook = () => ({ shirt:COLORS[SETTINGS.colorIdx][1], pants:PANTS[SETTINGS.pants], skin:SKINS[SETTINGS.skin], hat:SETTINGS.accessory, outfit:SETTINGS.outfit, pack:SETTINGS.pack });
 const flameMesh = make(b => { box(b,0,0,0, .24,.04,.2, [1,.5,.1]); box(b,0,0,0, .04,.24,.2, [1,.6,.15]); box(b,0,0,-.08, .1,.1,.26, [1,.9,.4]); });
-const cloudOf = (n, sx, sy, c) => make(b => { let k = 3; const r = () => (k = (k*16807) % 2147483647) / 2147483647; for (let i = 0; i < n; i++) box(b, r()*44-22, r()*22, r()*44-22, sx, sy, sx, c); });
-const FX = { rain:cloudOf(900, .018, .7, [.78,.8,.84]), dust:cloudOf(700, .09, .05, [.9,.72,.45]) };
 
 const HALF = 115;
 const MAPS = {
@@ -1085,7 +1153,7 @@ function reset() {
   $("deathOverlay").classList.remove("show");
   buildWorld(SETTINGS.map); rules = DIFF[SETTINGS.diff] || DIFF.medium;
   const L = baseSlots();
-  corpses = []; navT = 0; setWeather(SETTINGS.weather, true);
+  corpses = []; navT = 0; netSyncT = 0; setWeather(SETTINGS.weather, true);
   Object.assign(P, { x:0, z:14, y:height(0,14), yaw:0, pitch:0, vy:0, ground:true, hp:MAX_HP, shield:50, score:0, elims:0, slot:0,
     slots:L,
     ammo:L.map(it => it ? (it.mag || it.count || 0) : 0),
@@ -1177,21 +1245,41 @@ function fireWeapon() {
     const sp = w.spread * (P.zoom ? .4 : 1);
     let d = f.map(v => v + rnd(-sp, sp)); const l = Math.hypot(...d); d = d.map(v => v/l);
     const wallHit = cast(eye, d, w.range);
-    let best = wallHit.t, foe = null;
+    let best = wallHit.t, foe = null, remoteHit = null;
     for (const e of enemies) {
       const ox = e.x-eye[0], oz = e.z-eye[2], a = d[0]*d[0]+d[2]*d[2]; if (a < 1e-6) continue;
       const t = (ox*d[0]+oz*d[2])/a, miss = Math.hypot(eye[0]+d[0]*t-e.x, eye[2]+d[2]*t-e.z), y = eye[1]+d[1]*t - e.y;
-      if (t > 0 && t < best && miss < .48 && y > 0 && y < 1.95) { best = t; foe = e; }
+      if (t > 0 && t < best && miss < .48 && y > 0 && y < 1.95) { best = t; foe = e; remoteHit = null; }
+    }
+    if (SETTINGS.entryMode !== "bots") {
+      for (const rp of remotePlayers.values()) {
+        const ox = rp.x-eye[0], oz = rp.z-eye[2], a = d[0]*d[0]+d[2]*d[2]; if (a < 1e-6) continue;
+        const t = (ox*d[0]+oz*d[2])/a, miss = Math.hypot(eye[0]+d[0]*t-rp.x, eye[2]+d[2]*t-rp.z), y = eye[1]+d[1]*t - rp.y;
+        if (t > 0 && t < best && miss < .52 && y > 0 && y < 1.98) { best = t; remoteHit = rp; foe = null; }
+      }
     }
     const end = [eye[0]+d[0]*best, eye[1]+d[1]*best, eye[2]+d[2]*best];
-    const tx = end[0]-muzzle[0], ty = end[1]-muzzle[1], tz = end[2]-muzzle[2], len = Math.hypot(tx,ty,tz);
-    tracers.push({ from:muzzle, dir:[tx/len,ty/len,tz/len], len, at:0, color:w.color });
+    const tx = end[0]-muzzle[0], ty = end[1]-muzzle[1], tz = end[2]-muzzle[2], len = Math.hypot(tx,ty,tz) || .01;
+    const trDir = [tx/len,ty/len,tz/len];
+    tracers.push({ from:muzzle, dir:trDir, len, at:0, color:w.color });
+    if (SETTINGS.entryMode !== "bots" && wsClient && wsClient.readyState === WebSocket.OPEN) {
+      wsClient.send(JSON.stringify({ type:"mp_shoot", fromPos:muzzle, dir:trDir, len, color:w.color }));
+    }
     if (foe) {
       const head = end[1]-foe.y > 1.48;
       let dAmt = w.shotgun ? (best <= 8 ? w.dmg : best <= 18 ? w.dmg * .55 : w.dmg * .22) : (best <= 40 ? w.dmg : w.dmg * .85);
       hit = true; headshot = headshot || head;
       burst(end[0], end[1], end[2], [1,.72,.28], 4, 3);
       damageFoe(foe, dAmt * (head ? 1.65 : 1));
+    } else if (remoteHit) {
+      const head = end[1]-remoteHit.y > 1.48;
+      let dAmt = w.shotgun ? (best <= 8 ? w.dmg : best <= 18 ? w.dmg * .55 : w.dmg * .22) : (best <= 40 ? w.dmg : w.dmg * .85);
+      hit = true; headshot = headshot || head;
+      remoteHit.flash = .12;
+      burst(end[0], end[1], end[2], [1,.72,.28], 4, 3);
+      if (wsClient && wsClient.readyState === WebSocket.OPEN) {
+        wsClient.send(JSON.stringify({ type:"mp_hit", targetId:remoteHit.id, dmg:dAmt * (head ? 1.65 : 1) }));
+      }
     } else if (wallHit.n) {
       const n = wallHit.n;
       holes.push({ x:end[0]+n[0]*.012, y:end[1]+n[1]*.012, z:end[2]+n[2]*.012, sx:n[0]?.015:.09, sy:n[1]?.015:.09, sz:n[2]?.015:.09 });
@@ -1204,7 +1292,9 @@ function fireWeapon() {
   hud();
 }
 function hud() {
-  $("scoreVal").textContent = P.score; $("elimVal").textContent = P.elims; $("enemyVal").textContent = enemies.length;
+  $("scoreVal").textContent = P.score; $("elimVal").textContent = P.elims;
+  const onlineCount = SETTINGS.entryMode === "bots" ? enemies.length : remotePlayers.size;
+  $("enemyVal").textContent = onlineCount;
   const t = Math.max(0, timeLeft);
   $("timerVal").textContent = String(t/60|0).padStart(2,"0") + ":" + String(t%60|0).padStart(2,"0");
   $("shVal").textContent = Math.ceil(P.shield); $("shFill").style.width = P.shield + "%";
@@ -1218,9 +1308,15 @@ function hud() {
     $("hn" + i).textContent = it ? it.name : "فارغ";
     $("ha" + i).textContent = it ? (it.kind ? "×" + P.ammo[i] : P.ammo[i]) : "-";
   }
-  const rows = [{ name:SETTINGS.playerName, score:P.score, me:true }, ...enemies.map(e => ({ name:e.name, score:e.elims*100 }))].sort((a, b) => b.score-a.score).slice(0, 5);
+  const rows = [{ name:SETTINGS.playerName, score:P.score, me:true }];
+  if (SETTINGS.entryMode === "bots") {
+    enemies.forEach(e => rows.push({ name:e.name, score:e.elims*100 }));
+  } else {
+    remotePlayers.forEach(rp => rows.push({ name:rp.name || "لاعب", score:0 }));
+  }
+  rows.sort((a, b) => b.score-a.score);
   $("rows").textContent = "";
-  rows.forEach((r, i) => {
+  rows.slice(0, 5).forEach((r, i) => {
     const d = document.createElement("div"); d.className = "row" + (r.me ? " me" : "");
     const a = document.createElement("span"), b = document.createElement("span");
     a.textContent = "#" + (i+1) + " " + r.name; b.textContent = r.score; d.append(a, b); $("rows").append(d);
@@ -1282,6 +1378,7 @@ function update(dt) {
   hitT = Math.max(0, hitT-dt); $("hitMarker").style.opacity = hitT > 0 ? 1 : 0;
   clock += dt; updateAir(dt);
   shake = Math.max(0, shake - dt*.18);
+  for (const rp of remotePlayers.values()) rp.flash = Math.max(0, (rp.flash || 0) - dt);
   if (state === "dying") { deathT += dt; orbit += dt*.65; return; }
   if (state === "menu" || state === "over") { orbit += dt*.12; return; }
   if (state !== "playing") return;
@@ -1337,6 +1434,16 @@ function update(dt) {
   dip = Math.max(0, dip-dt*1.1);
   if ((f || s) && P.ground && (stepT -= dt) <= 0) { stepT = run ? .28 : .42; Sound.step(); }
 
+  if (SETTINGS.entryMode !== "bots" && wsClient && wsClient.readyState === WebSocket.OPEN) {
+    netSyncT -= dt;
+    if (netSyncT <= 0) {
+      netSyncT = 0.08;
+      wsClient.send(JSON.stringify({
+        type:"state", x:P.x, y:P.y, z:P.z, yaw:P.yaw, walk:P.bob, hp:P.hp, shield:P.shield
+      }));
+    }
+  }
+
   for (let i = pending.length-1; i >= 0; i--) if ((pending[i] -= dt) <= 0) { pending.splice(i, 1); if (SETTINGS.entryMode === "bots" && enemies.length < rules.max) spawnFoe(); }
   for (const e of enemies) updateFoe(e, dt);
 
@@ -1373,6 +1480,10 @@ function drawRadar() {
   for (const e of enemies) {
     let ex = e.x-P.x, ez = e.z-P.z; const d = Math.hypot(ex, ez), m = Math.min(1, (R-3)/(d || 1));
     dot(P.x+ex*m, P.z+ez*m, "#ff3333", d > R ? 1.5 : 2.6);
+  }
+  for (const rp of remotePlayers.values()) {
+    let ex = rp.x-P.x, ez = rp.z-P.z; const d = Math.hypot(ex, ez), m = Math.min(1, (R-3)/(d || 1));
+    dot(P.x+ex*m, P.z+ez*m, "#38bdf8", d > R ? 1.8 : 3.0);
   }
   rc.restore();
   rc.fillStyle = "#fff"; rc.beginPath(); rc.moveTo(83, 74); rc.lineTo(89, 90); rc.lineTo(77, 90); rc.fill();
@@ -1418,6 +1529,11 @@ function render() {
   for (const e of enemies) {
     draw(shadow, M4.trs(M, e.x, e.y+.03, e.z), undefined, true, .42);
     drawHuman(e.x, e.y, e.z, e.yaw, e.flash > 0 ? { ...e.look, shirt:[1.6,1.4,.7], skin:[1.5,1.2,.9] } : e.look, e.walk);
+  }
+  for (const rp of remotePlayers.values()) {
+    draw(shadow, M4.trs(M, rp.x, rp.y+.03, rp.z), undefined, true, .42);
+    const lk = rp.look || myLook();
+    drawHuman(rp.x, rp.y, rp.z, rp.yaw, rp.flash > 0 ? { ...lk, shirt:[1.6,1.4,.7], skin:[1.5,1.2,.9] } : lk, rp.walk || 0);
   }
   for (const c of corpses) drawHuman(c.x, c.y+.12, c.z, c.yaw, c.look, 0, Math.min(1.58, c.t*5.5), c.t*c.spin);
   for (const t of tracers) {
@@ -1589,8 +1705,10 @@ async function start() {
   Sound.init(); setRoomErr("");
   const mode = SETTINGS.entryMode || "random";
   let code = cleanCode($("roomCodeInput").value);
+  const look = myLook();
 
   if (mode === "bots") {
+    remotePlayers.clear(); myNetId = null;
     save(); syncEntryUI(); enterMatch(); return;
   }
 
@@ -1599,7 +1717,7 @@ async function start() {
     isStartingMatch = true;
     try {
       await sendLobbyCommand({ type: "check_room", code });
-      await sendLobbyCommand({ type: "join", mode: "join", code, name: SETTINGS.playerName });
+      await sendLobbyCommand({ type: "join", mode: "join", code, name: SETTINGS.playerName, look });
       SETTINGS.roomCode = code; save(); syncEntryUI(); enterMatch();
     } catch (e) {
       setRoomErr(e.message || "تعذر التحقق من الرمز.");
@@ -1613,7 +1731,7 @@ async function start() {
     if (code.length < 4) code = makeRoomCode();
     isStartingMatch = true;
     try {
-      const res = await sendLobbyCommand({ type: "join", mode: "create", code, name: SETTINGS.playerName });
+      const res = await sendLobbyCommand({ type: "join", mode: "create", code, name: SETTINGS.playerName, look });
       SETTINGS.roomCode = cleanCode(res.room || code); save(); syncEntryUI(); enterMatch();
     } catch (e) {
       setRoomErr(e.message || "تعذر إنشاء الغرفة على السيرفر.");
@@ -1623,10 +1741,9 @@ async function start() {
     return;
   }
 
-  // random public room (no bots)
   isStartingMatch = true;
   try {
-    const res = await sendLobbyCommand({ type: "join", mode: "random", name: SETTINGS.playerName });
+    const res = await sendLobbyCommand({ type: "join", mode: "random", name: SETTINGS.playerName, look });
     SETTINGS.roomCode = cleanCode(res.room || ""); save(); syncEntryUI(); enterMatch();
   } catch (e) {
     setRoomErr(e.message || "تعذر الدخول لغرفة عامة الآن.");
