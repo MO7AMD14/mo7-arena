@@ -811,13 +811,13 @@ function attachMultiplayerHandlers() {
       return;
     } else if (msg.type === "br_match_found") {
       brQueueActive = false;
-      $("brQueuePanel").classList.add("show");
-      setBRQueueText("تم تجميع المباراة " + (msg.matchId || "") + "! السيرفر بدأ مرحلة الباص. واجهة مشهد الباص والهبوط ستُربط في خطوة تطوير المشهد التالية.");
-      notify("تم العثور على مباراة باتل رويال!");
+      $("brQueuePanel").classList.remove("show");
+      startBattleRoyaleScene(msg);
+      notify("تم العثور على مباراة باتل رويال! استعد للانطلاق.");
       return;
     } else if (msg.type === "br_phase") {
-      setBRQueueText(msg.message || "تحديث مرحلة باتل رويال");
-      notify(msg.message || "تحديث باتل رويال");
+      updateBattleRoyalePhase(msg);
+      if (msg.message) notify(msg.message);
       return;
     } else if (msg.type === "br_error") {
       brQueueActive = false;
@@ -2057,7 +2057,26 @@ function update(dt) {
   if (state === "splash") { orbit += dt*.09; return; }
   if (state === "over" || state === "lobby3D" || state === "locker3D" || state === "shop3D") { orbit += dt*.14; return; }
   if (state !== "playing") return;
-  if (SETTINGS.entryMode === "bots") { timeLeft -= dt; if (timeLeft <= 0) { timeLeft = 0; hud(); return end(false); } }
+  if (brScene && brScene.phase === "bus") {
+    brScene.t += dt;
+    const k = Math.min(1, brScene.t / 15);
+    P.x = brScene.startX + (brScene.endX - brScene.startX) * k;
+    P.z = brScene.startZ + (brScene.endZ - brScene.startZ) * k;
+    P.y = height(P.x, P.z) + 38;
+    P.vy = 0; P.ground = false;
+    if (k >= 1) { brScene.phase = "drop"; P.vy = -2; notify("اقفز الآن! أنت تهبط إلى ساحة المعركة"); }
+    hud();
+    return;
+  }
+  if (brScene && brScene.phase === "drop") {
+    // Controlled parachute descent using the existing character fall/collision system.
+    P.vy = Math.max(P.vy, -5.5);
+  }
+  if (brScene && brScene.phase === "drop" && P.ground) {
+    brScene.phase = "active";
+    notify("وصلت إلى الأرض — اجمع الأسلحة من الصناديق");
+  }
+  if (SETTINGS.entryMode === "bots" && !brScene) { timeLeft -= dt; if (timeLeft <= 0) { timeLeft = 0; hud(); return end(false); } }
   if ((navT -= dt) <= 0) { navT = .5; if (rules.path) flow(P.x, P.z); }
   if ((radarT -= dt) <= 0) { radarT = .08; drawRadar(); }
   for (const k of ["cool","reload","flash","slide"]) {
@@ -2532,7 +2551,40 @@ function dropSocket() {
 }
 
 let brQueueActive = false;
+let brScene = null;
 function setBRQueueText(text) { if ($("brQueueText")) $("brQueueText").textContent = text; }
+function startBattleRoyaleScene(msg = {}) {
+  // Reuse the existing 3D game renderer and selected environment; do not create a second renderer.
+  SETTINGS.map = MAPS[SETTINGS.map] ? SETTINGS.map : "city";
+  selectedMap = SETTINGS.map;
+  SETTINGS.entryMode = "random";
+  room = null; // Battle Royale is a separate server match, not a room match.
+  enterMatch();
+  brScene = { phase:"bus", t:0, matchId:msg.matchId || "", startX:-72, startZ:-58, endX:72, endZ:58 };
+  P.x = brScene.startX; P.z = brScene.startZ; P.y = height(P.x, P.z) + 38;
+  P.vy = 0; P.ground = false; P.yaw = Math.atan2(brScene.endX-brScene.startX, brScene.endZ-brScene.startZ);
+  P.hp = MAX_HP; P.shield = 0;
+  // Keep BR loadout independent from purchased room weapons.
+  P.slots = [null, null, null, null, null]; P.slot = 0;
+  P.ammo = [0,0,0,0,0]; P.reserve = [0,0,0,0,0];
+  hud();
+  notify("أنت داخل الباص الطائر — انتظر إشارة القفز");
+}
+function updateBattleRoyalePhase(msg = {}) {
+  if (!brScene) startBattleRoyaleScene(msg);
+  const phase = String(msg.phase || msg.stage || msg.status || "").toLowerCase();
+  if (["bus","plane","flight","boarding","الباص","الباص الطائر"].includes(phase)) {
+    brScene.phase = "bus";
+    notify(msg.message || "أنت داخل الباص الطائر");
+  } else if (["drop","jump","fall","parachute","هبوط","قفز"].includes(phase)) {
+    brScene.phase = "drop";
+    P.vy = -2;
+    notify(msg.message || "اقفز بالمظلة وابحث عن العتاد");
+  } else if (["active","playing","landed","started","بدأت","نشطة"].includes(phase)) {
+    brScene.phase = "active";
+    notify(msg.message || "ابدأ البحث عن الأسلحة والغنائم");
+  } else if (msg.message) notify(msg.message);
+}
 async function joinBattleRoyaleQueue() {
   if (brQueueActive) { $("brQueuePanel").classList.add("show"); return; }
   if (inRoom()) { netSend({ type:"leave" }); room = null; remotePlayers.clear(); }
@@ -2606,6 +2658,7 @@ async function startWithMap(chosenMap) {
   finally { isStartingMatch = false; }
 }
 function menu() {
+  brScene = null;
   spectateTargetId = null;
   if (deathTimer) { clearTimeout(deathTimer); deathTimer = null; }
   $("deathOverlay").classList.remove("show");
