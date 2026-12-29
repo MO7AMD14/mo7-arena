@@ -133,6 +133,12 @@ body.touch #radar{width:110px;height:110px;top:84px}
 body.playing #roomNames{flex-direction:column;gap:1px}
 #nameChip{margin-left:auto;direction:rtl;pointer-events:auto;display:flex;align-items:center;gap:8px;background:rgba(16,16,20,.82);border:1px solid rgba(255,255,255,.18);border-radius:99px;padding:7px 14px;color:#fff;font-family:inherit;font-weight:900;font-size:.85rem;cursor:pointer}
 #nameModal{z-index:40}
+#leaveBtn2{display:none;margin:auto auto 0;flex-shrink:0;background:#dc2626;border:0;color:#fff;border-radius:99px;padding:14px 34px;font-family:inherit;font-weight:900;font-size:1.05rem;cursor:pointer}
+body.inroom #leaveBtn2{display:block}body.inroom #tab-play.active{min-height:100%}
+#tags{position:fixed;inset:0;pointer-events:none;direction:rtl}
+.tag{position:fixed;left:0;top:0;text-align:center;font-weight:900;font-size:.78rem;color:#fff;text-shadow:0 1px 4px #000;white-space:nowrap}
+.tag i{display:block;width:64px;height:7px;margin:2px auto 0;background:rgba(0,0,0,.6);border-radius:4px;overflow:hidden}
+.tag u{display:block;height:100%;background:#ef4444}
 #startOverlay{padding-top:44px}#startOverlay .shell{height:min(calc(100vh - 62px),760px)}
 body.inroom #startOverlay{padding-top:62px}body.inroom #startOverlay .shell{height:min(calc(100vh - 80px),760px)}
 #topStats,#board,#ammoCard,#weatherTag,#boostStatus,#crownStatus{display:none!important}
@@ -195,6 +201,7 @@ body.touch #hotbar{top:52px}body.touch #healthCard{top:120px}
 
 <div id="topBar">
   <div id="roomBar"><div class="roomHead"><span id="roomTitle"></span><button id="leaveBtn" type="button">🚪 الخروج من الغرفة</button></div><div id="roomNames"></div></div>
+  <div id="tags"></div>
   <button id="nameChip" type="button" title="تغيير الاسم"><span id="nameChipText"></span><span>✏️</span></button>
 </div>
 <div id="nameModal" class="overlay hidden"><div class="panel">
@@ -211,7 +218,6 @@ body.touch #hotbar{top:52px}body.touch #healthCard{top:120px}
       <div class="logo">
         <img src="logo45.png" alt="MO7 Logo" class="brandLogo" onerror="this.style.display='none'">
         <span>MO7 ARENA</span>
-        <img src="180.png" alt="MO7 Icon" class="brandIcon180" onerror="this.style.display='none'">
       </div>
     </div>
     <div class="coinsBadge" id="coinsBadge">🪙 600</div>
@@ -223,9 +229,10 @@ body.touch #hotbar{top:52px}body.touch #healthCard{top:120px}
   <div class="content">
     <div class="pane active" id="tab-play">
       <div class="hero">
-        <div><h1>MO7 ARENA</h1><p>مباني دورين بشبابيك، سيارات بعيدة عن المباني، ميلان رأس وسلاح Q/E، وتبديل سلاح للأسفل</p><div class="best" id="bestText"></div></div>
+        <div><h1>MO7 ARENA</h1><div class="best" id="bestText"></div></div>
         <button class="primary" id="playBtn">🌐 دخول عشوائي</button>
       </div>
+      <button id="leaveBtn2" type="button">🚪 الخروج من الغرفة</button>
       <div class="roomBox">
         <div class="label">طريقة الدخول</div>
         <div class="roomModes">
@@ -443,11 +450,11 @@ function attachMultiplayerHandlers() {
       if (rp) rp.dead = true;
     } else if (msg.type === "state" && msg.id !== myNetId) {
       const rp = remotePlayers.get(msg.id);
-      if (rp) Object.assign(rp, { x:msg.x, y:msg.y, z:msg.z, yaw:msg.yaw, walk:msg.walk, hp:msg.hp, shield:msg.shield, dead:!(msg.hp > 0) });
+      if (rp) Object.assign(rp, { x:msg.x, y:msg.y, z:msg.z, yaw:msg.yaw, walk:msg.walk, hp:msg.hp, shield:msg.shield, lean:msg.lean || 0, dead:!(msg.hp > 0) });
     } else if (msg.type === "mp_shoot" && msg.from !== myNetId) {
       tracers.push({ from:msg.fromPos, dir:msg.dir, len:msg.len || 40, at:0, color:msg.color || [1,.78,.3] });
     } else if (msg.type === "mp_hit" && msg.targetId === myNetId) {
-      if (state !== "playing") return;
+      if (state !== "playing" && state !== "paused") return;
       let dmg = Number(msg.dmg) || 15;
       Sound.hurt();
       if (P.shield > 0) { const t = Math.min(P.shield, dmg); P.shield -= t; dmg -= t; P.shHurt = .8; }
@@ -457,9 +464,10 @@ function attachMultiplayerHandlers() {
           wsClient.send(JSON.stringify({ type: "mp_ko", killerId: msg.from, victimId: myNetId }));
         }
         hud();
+        $("pauseOverlay").classList.add("hidden"); $("nameModal").classList.add("hidden");
         end(true);
       } else {
-        hud();
+        hud(); sendState();
       }
     } else if (msg.type === "mp_ko") {
       const victimId = msg.victimId || msg.from;
@@ -908,17 +916,19 @@ function getItemMesh(item) {
 }
 
 const R0 = new Float32Array(16), R1 = new Float32Array(16), R2 = new Float32Array(16);
-function drawHuman(x, y, z, yaw, look, walk = 0, fall = 0, roll = 0) {
+function drawHuman(x, y, z, yaw, look, walk = 0, fall = 0, roll = 0, lean = 0) {
   const lk = look || myLook();
   M4.trs(R0, x, y, z, 0, yaw, 0);
   if (fall || roll) M4.mul(R0, R0.slice(), M4.trs(R1, 0, 0, 0, fall, 0, roll));
+  const legs = R0.slice();
+  if (lean) { M4.mul(R0, legs, M4.trs(R1, -lean*.25, .92, 0, 0, 0, lean*.4)); M4.mul(R0, R0.slice(), M4.trs(R1, 0, -.92, 0)); }
   draw(H.torso, R0, lk.shirt); draw(H.skin, R0, lk.skin); draw(H.face, R0); draw(H.gear, R0);
   if (VESTS[lk.outfit]) draw(VESTS[lk.outfit], R0);
   if (HATS[lk.hat]) draw(HATS[lk.hat], R0);
   if (lk.hat !== "helmet" && lk.hat !== "cap") draw(H.hair, R0);
   if (lk.pack) draw(packMesh, R0);
   for (const i of [-1, 1]) {
-    M4.mul(R2, R0, M4.trs(R1, i*.115, .92, 0, Math.sin(walk)*.55*i));
+    M4.mul(R2, legs, M4.trs(R1, i*.115, .92, 0, Math.sin(walk)*.55*i));
     draw(H.leg, R2, lk.pants); draw(H.boot, R2);
   }
 }
@@ -1276,6 +1286,12 @@ function reset() {
   flow(P.x, P.z); zoom(false); notifT = 0; $("notif").style.opacity = 0; hud();
 }
 const eyeH = () => P.slide > 0 ? 1.05 : 1.85;
+function leanOff() {
+  const want = -P.lean*.7; if (Math.abs(want) < .01) return [0, 0];
+  const sg = Math.sign(want), d = [Math.cos(P.yaw)*sg, 0, -Math.sin(P.yaw)*sg];
+  const m = Math.max(0, Math.min(Math.abs(want), cast([P.x, P.y+eyeH(), P.z], d, 1.2).t - .22));
+  return [d[0]*m, d[2]*m];
+}
 const aim = () => { const c = Math.cos(P.pitch); return [-Math.sin(P.yaw)*c, Math.sin(P.pitch), -Math.cos(P.yaw)*c]; };
 function zoom(on) { P.zoom = on; const it = P.slots[P.slot]; $("crosshair").style.display = on && it && !it.kind && !it.scope ? "none" : "block"; $("scopeOverlay").style.display = on && it && it.scope ? "block" : "none"; }
 function switchSlot(i) {
@@ -1344,7 +1360,7 @@ function fireWeapon() {
   P.ammo[i]--; P.cool = w.rate; P.recoil = w.kick; P.flash = .05;
   shake = Math.min(.045, shake + (w.shotgun ? .032 : .016));
   Sound.shoot(w.sound);
-  const eye = [P.x, P.y+eyeH()-.12, P.z];
+  const lo = leanOff(), eye = [P.x+lo[0], P.y+eyeH()-.12, P.z+lo[1]];
   const f = aim(), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
   const side = P.zoom ? 0 : .22;
   const muzzle = [eye[0]+f[0]*.9+rx*side, eye[1]+f[1]*.9-.16, eye[2]+f[2]*.9+rz*side];
@@ -1364,7 +1380,9 @@ function fireWeapon() {
       for (const rp of remotePlayers.values()) {
         if (rp.dead) continue;
         const ox = rp.x-eye[0], oz = rp.z-eye[2], a = d[0]*d[0]+d[2]*d[2]; if (a < 1e-6) continue;
-        const t = (ox*d[0]+oz*d[2])/a, miss = Math.hypot(eye[0]+d[0]*t-rp.x, eye[2]+d[2]*t-rp.z), y = eye[1]+d[1]*t - rp.y;
+        const t = (ox*d[0]+oz*d[2])/a, y = eye[1]+d[1]*t - rp.y;
+        const ls = y > 1 ? (rp.lean || 0)*(.25 + (y-.92)*.39) : 0;
+        const miss = Math.hypot(eye[0]+d[0]*t-(rp.x - Math.cos(rp.yaw)*ls), eye[2]+d[2]*t-(rp.z + Math.sin(rp.yaw)*ls));
         if (t > 0 && t < best && miss < .52 && y > 0 && y < 1.98) { best = t; remoteHit = rp; foe = null; }
       }
     }
@@ -1401,6 +1419,9 @@ function fireWeapon() {
   if (P.ammo[i] === 0 && P.reserve[i] > 0) { emptyAlertT = 1.8; reload(); }
   hud();
 }
+function sendState() { netSend({ type:"state", x:P.x, y:P.y, z:P.z, yaw:P.yaw, walk:P.bob, hp:P.hp, shield:P.shield, lean:P.lean }); }
+// while paused (or in a background window) others still get my position and health
+setInterval(() => { if (state === "paused" && inRoom()) sendState(); }, 500);
 function hud() {
   $("scoreVal").textContent = P.score; $("elimVal").textContent = P.elims;
   const onlineCount = SETTINGS.entryMode === "bots" ? enemies.length : remotePlayers.size;
@@ -1554,9 +1575,7 @@ function update(dt) {
     netSyncT -= dt;
     if (netSyncT <= 0) {
       netSyncT = 0.08;
-      wsClient.send(JSON.stringify({
-        type:"state", x:P.x, y:P.y, z:P.z, yaw:P.yaw, walk:P.bob, hp:P.hp, shield:P.shield
-      }));
+      sendState();
     }
   }
 
@@ -1598,13 +1617,29 @@ function drawRadar() {
   for (const rp of remotePlayers.values()) {
     if (rp.dead) continue;
     let ex = rp.x-P.x, ez = rp.z-P.z; const d = Math.hypot(ex, ez), m = Math.min(1, (R-3)/(d || 1));
-    dot(P.x+ex*m, P.z+ez*m, "#38bdf8", d > R ? 1.8 : 3.0);
+    dot(P.x+ex*m, P.z+ez*m, "#ff3333", d > R ? 1.8 : 3.0);
   }
   rc.restore();
   rc.fillStyle = "#fff"; rc.beginPath(); rc.moveTo(83, 74); rc.lineTo(89, 90); rc.lineTo(77, 90); rc.fill();
 }
 
 const proj = new Float32Array(16), view = new Float32Array(16), M = new Float32Array(16), CAM = new Float32Array(16);
+function drawTags(eye) {
+  const host = $("tags"); let i = 0;
+  if (eye && inRoom()) for (const rp of remotePlayers.values()) {
+    if (rp.dead) continue;
+    const p = [rp.x, rp.y+2.3, rp.z], v = [p[0]-eye[0], p[1]-eye[1], p[2]-eye[2]], l = Math.hypot(...v) || 1;
+    if (l > 70 || cast(eye, v.map(q => q/l), l).t < l - .1) continue;
+    const at = (m, q) => [0,1,2,3].map(r => m[r]*q[0] + m[4+r]*q[1] + m[8+r]*q[2] + m[12+r]*q[3]);
+    const c = at(proj, at(view, [...p, 1])); if (c[3] <= 0) continue;
+    let el = host.children[i];
+    if (!el) { el = document.createElement("div"); el.className = "tag"; el.append(document.createElement("span"), document.createElement("i")); el.lastChild.append(document.createElement("u")); host.append(el); }
+    el.firstChild.textContent = rp.name; el.lastChild.firstChild.style.width = clamp((rp.hp + (rp.shield || 0)) / (MAX_HP + 100) * 100, 0, 100) + "%";
+    el.style.transform = "translate(" + (c[0]/c[3]+1)/2*innerWidth + "px," + (1-c[1]/c[3])/2*innerHeight + "px) translate(-50%,-100%)";
+    el.style.display = "block"; i++;
+  }
+  for (; i < host.children.length; i++) host.children[i].style.display = "none";
+}
 function render() {
   const aspect = canvas.width / Math.max(1, canvas.height), base = SETTINGS.fov*Math.PI/180;
   const inGame = state === "playing" || state === "paused";
@@ -1623,7 +1658,7 @@ function render() {
     M4.lookAt(view, cam, [P.x, P.y + .45, P.z], [0,1,0]);
   } else if (inGame) {
     const jx = (Math.random()-.5)*shake, jy = (Math.random()-.5)*shake;
-    cam = [P.x + jx, P.y+eyeH()-dip + jy, P.z];
+    const lo = leanOff(); cam = [P.x+lo[0] + jx, P.y+eyeH()-dip + jy - Math.abs(P.lean)*.08, P.z+lo[1]];
     const f = aim();
     M4.lookAt(view, cam, [cam[0]+f[0], cam[1]+f[1], cam[2]+f[2]], [0,1,0]);
     if (Math.abs(P.lean) > .01) {
@@ -1649,7 +1684,7 @@ function render() {
     if (rp.dead) continue;
     draw(shadow, M4.trs(M, rp.x, rp.y+.03, rp.z), undefined, true, .42);
     const lk = rp.look || myLook();
-    drawHuman(rp.x, rp.y, rp.z, rp.yaw, rp.flash > 0 ? { ...lk, shirt:[1.6,1.4,.7], skin:[1.5,1.2,.9] } : lk, rp.walk || 0);
+    drawHuman(rp.x, rp.y, rp.z, rp.yaw, rp.flash > 0 ? { ...lk, shirt:[1.6,1.4,.7], skin:[1.5,1.2,.9] } : lk, rp.walk || 0, 0, 0, rp.lean || 0);
   }
   for (const c of corpses) {
     draw(shadow, M4.trs(M, c.x, height(c.x, c.z)+.03, c.z), undefined, true, .42);
@@ -1665,6 +1700,7 @@ function render() {
     draw(cube, M4.trs(M, p.x, p.y, p.z, Math.asin(p.vy/l), Math.atan2(-p.vx/l, -p.vz/l), 0, .032, .032, 1.35), [.98,.86,.58], true, .92);
   }
   for (const b of bits) draw(cube, M4.trs(M, b.x, b.y, b.z, 0, 0, 0, b.size, b.size, b.size), b.color, true, Math.max(.15, b.life/b.max));
+  drawTags(state === "playing" ? cam : null);
   if (!inGame) return;
   gl.clear(gl.DEPTH_BUFFER_BIT);
   M4.perspective(proj, 1, aspect, .05, 10); gl.uniformMatrix4fv(U.uProj, false, proj);
@@ -1894,7 +1930,7 @@ $("nameChip").onclick = e => { e.stopPropagation(); Sound.init(); openName(false
 $("nameOkBtn").onclick = () => { const v = $("nameModalInput").value.trim().slice(0, 16); if (!v) return $("nameModalInput").focus(); setName(v); $("nameModal").classList.add("hidden"); };
 $("nameCancelBtn").onclick = () => $("nameModal").classList.add("hidden");
 $("nameModalInput").onkeydown = e => { e.stopPropagation(); if (e.key === "Enter") $("nameOkBtn").click(); };
-$("leaveBtn").onclick = e => { e.stopPropagation(); e.currentTarget.blur(); Sound.init(); leaveRoom(); };
+$("leaveBtn").onclick = $("leaveBtn2").onclick = e => { e.stopPropagation(); e.currentTarget.blur(); Sound.init(); leaveRoom(); };
 $("visPublic").onclick = () => { createVis = "public"; setRoomErr(""); syncEntryUI(); };
 $("visPrivate").onclick = () => { createVis = "private"; if (cleanCode(SETTINGS.roomCode).length < 4) SETTINGS.roomCode = makeRoomCode(); setRoomErr(""); save(); syncEntryUI(); };
 $("playBtn").onclick = start;
