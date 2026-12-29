@@ -123,6 +123,25 @@ body.touch #healthCard{bottom:auto;top:86px;left:auto;right:16px;min-width:170px
 body.touch #ammoCard,body.touch #board{display:none}
 body.touch #radar{width:110px;height:110px;top:84px}
 @media(max-width:780px),(max-height:500px){.set,.charwrap,.roomModes{grid-template-columns:1fr}.grid4{grid-template-columns:repeat(2,1fr)}.grid3{grid-template-columns:repeat(2,1fr)}.shell{height:96vh}.hero h1{font-size:1.8rem}.content{padding:14px}.brand{display:none}.hslot{width:82px;padding:5px}}
+#topBar{position:fixed;top:8px;left:8px;right:8px;z-index:31;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;direction:ltr;pointer-events:none}
+#roomBar{display:none;direction:rtl;pointer-events:auto;background:rgba(16,16,20,.82);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:6px 10px;max-width:70vw}
+#roomBar.show{display:block}
+.roomHead{display:flex;align-items:center;gap:8px;font-weight:900;font-size:.85rem;white-space:nowrap}
+#leaveBtn{background:#dc2626;border:0;color:#fff;border-radius:99px;padding:5px 12px;font-family:inherit;font-weight:900;font-size:.78rem;cursor:pointer}
+#roomNames{display:flex;gap:8px;overflow:hidden;white-space:nowrap;font-size:.75rem;font-weight:800;color:#d4d4d8;margin-top:3px}
+#roomNames .me{color:#fbbf24}
+body.playing #roomNames{flex-direction:column;gap:1px}
+#nameChip{margin-left:auto;direction:rtl;pointer-events:auto;display:flex;align-items:center;gap:8px;background:rgba(16,16,20,.82);border:1px solid rgba(255,255,255,.18);border-radius:99px;padding:7px 14px;color:#fff;font-family:inherit;font-weight:900;font-size:.85rem;cursor:pointer}
+#nameModal{z-index:40}
+#startOverlay{padding-top:44px}#startOverlay .shell{height:min(calc(100vh - 62px),760px)}
+body.inroom #startOverlay{padding-top:62px}body.inroom #startOverlay .shell{height:min(calc(100vh - 80px),760px)}
+#topStats,#board,#ammoCard,#weatherTag,#boostStatus,#crownStatus{display:none!important}
+body.inroom #timerBox{display:none}
+body.playing #timerBox{top:8px}
+body.inroom #radar{top:196px}body.inroom #fpsBox{top:370px}
+body.inroom.touch #radar{top:150px;width:90px;height:90px}
+body.touch #hotbar{top:52px}body.touch #healthCard{top:120px}
+.inroom #tab-play .roomBox,.inroom #mapLabel,.inroom #maps,.inroom #weatherLabel,.inroom #weathers,.inroom #tab-play .hint,.inroom .botOnly{display:none!important}
 </style>
 </head>
 <body>
@@ -174,6 +193,17 @@ body.touch #radar{width:110px;height:110px;top:84px}
   <button class="tb" data-act="pause" style="left:50%;top:138px;margin-left:-24px;width:48px;height:48px">❚❚</button>
 </div>
 
+<div id="topBar">
+  <div id="roomBar"><div class="roomHead"><span id="roomTitle"></span><button id="leaveBtn" type="button">🚪 الخروج من الغرفة</button></div><div id="roomNames"></div></div>
+  <button id="nameChip" type="button" title="تغيير الاسم"><span id="nameChipText"></span><span>✏️</span></button>
+</div>
+<div id="nameModal" class="overlay hidden"><div class="panel">
+  <h2 style="margin-bottom:14px">اختار اسمك</h2>
+  <input class="input" id="nameModalInput" maxlength="16" placeholder="اكتب اسمك هنا" style="text-align:center;margin-bottom:12px">
+  <button class="primary" id="nameOkBtn" type="button">تمام</button>
+  <button class="secondary" id="nameCancelBtn" type="button">إلغاء</button>
+</div></div>
+
 <div id="startOverlay" class="overlay">
 <div class="shell">
   <div class="side">
@@ -204,6 +234,13 @@ body.touch #radar{width:110px;height:110px;top:84px}
           <button class="pick" id="modeJoin" type="button"><b>🔑 انضمام بكود</b><small>يتحقق من وجود الرمز أولاً</small></button>
           <button class="pick" id="modeBots" type="button"><b>🤖 لعب ضد الكمبيوتر</b><small>اختر الصعوبة للبوتات</small></button>
         </div>
+        <div id="visBox" style="display:none">
+          <div class="label" style="margin-bottom:6px">نوع الغرفة (لازم تختار)</div>
+          <div class="grid3">
+            <button class="pick" id="visPublic" type="button"><b>🌍 عامة</b><small>من غير كود • أي حد يدخلها بالدخول العشوائي</small></button>
+            <button class="pick" id="visPrivate" type="button"><b>🔒 خاصة</b><small>بالكود بس • الدخول العشوائي ما يوصلهاش</small></button>
+          </div>
+        </div>
         <div class="roomRow" id="onlineRoomControls">
           <input class="input" id="roomCodeInput" maxlength="5" inputmode="numeric" placeholder="رمز 4 أو 5 أرقام (مثال: 4829)" style="max-width:260px;direction:ltr;text-align:center">
           <button class="chip" id="genCodeBtn" type="button">توليد رمز</button>
@@ -216,8 +253,8 @@ body.touch #radar{width:110px;height:110px;top:84px}
         </div>
         <div class="roomErr" id="roomErr"></div>
       </div>
-      <div class="label">الخريطة</div><div class="grid3" id="maps"></div>
-      <div class="label">الجو</div><div class="chips" id="weathers"></div>
+      <div class="label" id="mapLabel">الخريطة</div><div class="grid3" id="maps"></div>
+      <div class="label" id="weatherLabel">الجو</div><div class="chips" id="weathers"></div>
       <div class="hint"><kbd>WASD</kbd> حركة • <kbd>Q</kbd> ميل رأس يسار • <kbd>E</kbd> ميل رأس يمين • <kbd>F</kbd> فتح تشيست / التقاط • <kbd>1-4</kbd> تبديل • <kbd>R</kbd> تعبئة</div>
     </div>
     <div class="pane" id="tab-character">
@@ -253,9 +290,9 @@ body.touch #radar{width:110px;height:110px;top:84px}
       <div class="set">
         <div class="box">
           <div class="label">المباراة</div>
-          <label>مدة المباراة<select id="minutes"><option value="2">دقيقتين</option><option value="3">3 دقائق</option><option value="5">5 دقائق</option><option value="10">10 دقائق</option></select></label>
-          <label>عدد الأعداء في البداية<select id="foes"><option value="0">حسب الصعوبة</option><option value="2">2</option><option value="3">3</option><option value="5">5</option><option value="7">7</option></select></label>
-          <label>عند قتل عدو</label><div class="chips" id="modes"></div>
+          <label class="botOnly">مدة المباراة<select id="minutes"><option value="2">دقيقتين</option><option value="3">3 دقائق</option><option value="5">5 دقائق</option><option value="10">10 دقائق</option></select></label>
+          <label class="botOnly">عدد الأعداء في البداية<select id="foes"><option value="0">حسب الصعوبة</option><option value="2">2</option><option value="3">3</option><option value="5">5</option><option value="7">7</option></select></label>
+          <label class="botOnly">عند قتل عدو</label><div class="chips botOnly" id="modes"></div>
           <label><input type="checkbox" id="radarOn"> الرادار</label>
         </div>
         <div class="box">
@@ -327,6 +364,24 @@ const SKINS = [[1,.82,.68],[.89,.67,.5],[.7,.49,.34],[.46,.3,.2]];
 let wsClient = null, pendingVerify = null, isStartingMatch = false;
 const remotePlayers = new Map();
 let myNetId = null, netSyncT = 0;
+let room = null, createVis = null;   // room = { code, isPublic, map }
+const inRoom = () => !!room;
+const netSend = d => { if (wsClient && wsClient.readyState === WebSocket.OPEN) wsClient.send(JSON.stringify(d)); };
+const netPlayer = p => ({ id:p.id, name:p.name || "لاعب", look:p.look, x:0, y:0, z:14, yaw:0, walk:0, hp:MAX_HP, shield:50, flash:0, dead:true });
+function renderRoomBar() {
+  document.body.classList.toggle("inroom", inRoom());
+  $("roomBar").classList.toggle("show", inRoom());
+  $("nameChipText").textContent = SETTINGS.playerName;
+  const againLabel = inRoom() ? "إعادة المباراة" : "العب مرة أخرى";
+  $("againBtn").textContent = againLabel;
+  if (!room) return;
+  $("roomTitle").textContent = room.isPublic ? "أنت في غرفة عامة" : "أنت في غرفة " + room.code;
+  const host = $("roomNames"); host.textContent = "";
+  const names = [SETTINGS.playerName + " (أنت)", ...[...remotePlayers.values()].map(r => r.name)];
+  names.slice(0, 6).concat(names.length > 6 ? ["+" + (names.length - 6)] : []).forEach((n, i) => {
+    const d = document.createElement("span"); if (!i) d.className = "me"; d.textContent = "• " + n; host.append(d);
+  });
+}
 
 function makeRoomCode() {
   const digits = Math.random() < .5 ? 4 : 5;
@@ -344,20 +399,18 @@ function syncEntryUI() {
   $("modeJoin").classList.toggle("active", m === "join");
   $("modeBots").classList.toggle("active", m === "bots");
   $("botDiffBox").style.display = m === "bots" ? "block" : "none";
-  $("onlineRoomControls").style.display = m === "bots" ? "none" : "flex";
+  $("visBox").style.display = m === "create" ? "block" : "none";
+  $("visPublic").classList.toggle("active", createVis === "public");
+  $("visPrivate").classList.toggle("active", createVis === "private");
+  const needCode = m === "join" || (m === "create" && createVis === "private");
+  $("onlineRoomControls").style.display = needCode ? "flex" : "none";
+  $("genCodeBtn").style.display = m === "create" ? "" : "none";
+  const showMaps = m === "create" || m === "bots";
+  $("maps").style.display = $("mapLabel").style.display = showMaps ? "" : "none";
   $("roomCodeInput").value = cleanCode(SETTINGS.roomCode);
-  if (m === "random") {
-    $("roomStatusBadge").textContent = "عام • بدون بوتات";
-    $("playBtn").textContent = "🌐 دخول عشوائي";
-  } else if (m === "create") {
-    $("roomStatusBadge").textContent = "غرفة: " + (SETTINGS.roomCode || "—");
-    $("playBtn").textContent = "➕ إنشاء وبدء";
-  } else if (m === "join") {
-    $("roomStatusBadge").textContent = "تحقق رمز: " + (SETTINGS.roomCode || "—");
-    $("playBtn").textContent = "🔑 تحقق وبدء";
-  } else {
-    $("playBtn").textContent = "🤖 بدء ضد الكمبيوتر";
-  }
+  $("roomStatusBadge").textContent = (m === "join" ? "تحقق رمز: " : "غرفة: ") + (SETTINGS.roomCode || "—");
+  $("playBtn").textContent = inRoom() ? "▶ ابدأ اللعبة" : m === "random" ? "🌐 دخول عشوائي" : m === "create" ? "➕ إنشاء وبدء" : m === "join" ? "🔑 تحقق وبدء" : "🤖 بدء ضد الكمبيوتر";
+  renderRoomBar();
 }
 
 function attachMultiplayerHandlers() {
@@ -373,33 +426,24 @@ function attachMultiplayerHandlers() {
     if (msg.type === "joined") {
       myNetId = msg.id;
       remotePlayers.clear();
-      (msg.players || []).forEach(p => {
-        remotePlayers.set(p.id, {
-          id: p.id,
-          name: p.name || "لاعب",
-          look: p.look || myLook(),
-          ...(p.state || { x:0, y:height(0,14), z:14, yaw:0, walk:0, hp:MAX_HP, shield:50 }),
-          flash: 0
-        });
-      });
-      hud();
+      (msg.players || []).forEach(p => remotePlayers.set(p.id, netPlayer(p)));
+      renderRoomBar();
     } else if (msg.type === "player_joined" && msg.player && msg.player.id !== myNetId) {
-      const p = msg.player;
-      remotePlayers.set(p.id, {
-        id: p.id,
-        name: p.name || "لاعب",
-        look: p.look || myLook(),
-        ...(p.state || { x:0, y:height(0,14), z:14, yaw:0, walk:0, hp:MAX_HP, shield:50 }),
-        flash: 0
-      });
-      notify("دخل " + (p.name || "لاعب") + " الغرفة");
-      hud();
+      remotePlayers.set(msg.player.id, netPlayer(msg.player));
+      notify("دخل " + (msg.player.name || "لاعب") + " الغرفة");
+      renderRoomBar();
+    } else if (msg.type === "player_update" && msg.player) {
+      const rp = remotePlayers.get(msg.player.id);
+      if (rp) { rp.name = msg.player.name; rp.look = msg.player.look; renderRoomBar(); }
     } else if (msg.type === "player_left") {
-      remotePlayers.delete(msg.id);
-      hud();
+      if (remotePlayers.delete(msg.id)) notify("خرج " + (msg.name || "لاعب") + " من الغرفة");
+      renderRoomBar();
+    } else if (msg.type === "away") {
+      const rp = remotePlayers.get(msg.id);
+      if (rp) rp.dead = true;
     } else if (msg.type === "state" && msg.id !== myNetId) {
       const rp = remotePlayers.get(msg.id);
-      if (rp) Object.assign(rp, { x:msg.x, y:msg.y, z:msg.z, yaw:msg.yaw, walk:msg.walk, hp:msg.hp, shield:msg.shield });
+      if (rp) Object.assign(rp, { x:msg.x, y:msg.y, z:msg.z, yaw:msg.yaw, walk:msg.walk, hp:msg.hp, shield:msg.shield, dead:!(msg.hp > 0) });
     } else if (msg.type === "mp_shoot" && msg.from !== myNetId) {
       tracers.push({ from:msg.fromPos, dir:msg.dir, len:msg.len || 40, at:0, color:msg.color || [1,.78,.3] });
     } else if (msg.type === "mp_hit" && msg.targetId === myNetId) {
@@ -420,10 +464,10 @@ function attachMultiplayerHandlers() {
     } else if (msg.type === "mp_ko") {
       const victimId = msg.victimId || msg.from;
       const rp = remotePlayers.get(victimId);
-      if (rp) {
-        rp.flash = .25;
-        const dx = rp.x - P.x, dz = rp.z - P.z, dl = Math.hypot(dx, dz) || 1;
-        corpses.push({ x:rp.x, y:rp.y, z:rp.z, yaw:rp.yaw, look:rp.look || myLook(), t:0, vx:(dx/dl)*5.5, vz:(dz/dl)*5.5, vy:3.8, spin:rnd(-1,1)*1.4 });
+      if (rp && !rp.dead) {
+        const k = msg.killerId === myNetId ? P : remotePlayers.get(msg.killerId);
+        rp.dead = true;
+        addCorpse(rp.x, rp.y, rp.z, rp.yaw, rp.look || myLook(), k);
         burst(rp.x, rp.y+1.1, rp.z, [1,.75,.3], 16, 6.5, .45, .07);
       }
       if (msg.killerId === myNetId) {
@@ -433,9 +477,15 @@ function attachMultiplayerHandlers() {
       hud();
     }
   };
+  const ws = wsClient;
+  ws.onclose = () => {
+    if (ws !== wsClient || !room) return;
+    leaveRoom();
+    setRoomErr("انقطع الاتصال بالسيرفر وخرجت من الغرفة.");
+  };
 }
 
-function sendLobbyCommand(payload, timeoutMs = 8000) {
+function sendLobbyCommand(payload, timeoutMs = 45000) {
   return new Promise((resolve, reject) => {
     let settled = false;
     const timer = setTimeout(() => {
@@ -507,12 +557,17 @@ const WEATHER = {
 const AR_LIST = [
   { id:"scar", cat:"ar", price:220, name:"سكار MO7", desc:"متوازن وقوي قريب وبعيد", sound:"falcon", mag:30, reserve:180, rate:.11, reload:1.4, dmg:30, pellets:1, spread:.012, range:150, kick:.052, muzzle:-.93, color:[1,.78,.3], auto:true, model:"scar" },
   { id:"m4", cat:"ar", price:240, name:"M4A1 تكتيكي", desc:"سريع وثابت جداً", sound:"falcon", mag:30, reserve:180, rate:.09, reload:1.3, dmg:25, pellets:1, spread:.01, range:150, kick:.042, muzzle:-.9, color:[1,.85,.4], auto:true, model:"m4" },
-  { id:"ak", cat:"ar", price:320, name:"AK-47 ذهبي", desc:"ضرر عالي لكن ارتداد أكبر", sound:"falcon", mag:28, reserve:168, rate:.125, reload:1.5, dmg:34, pellets:1, spread:.018, range:140, kick:.068, muzzle:-.92, color:[1,.7,.22], auto:true, model:"ak" }
+  { id:"ak", cat:"ar", price:320, name:"AK-47 ذهبي", desc:"ضرر عالي لكن ارتداد أكبر", sound:"falcon", mag:28, reserve:168, rate:.125, reload:1.5, dmg:34, pellets:1, spread:.018, range:140, kick:.068, muzzle:-.92, color:[1,.7,.22], auto:true, model:"ak" },
+  { id:"smg", cat:"ar", price:200, name:"رشاش فايبر SMG", desc:"أسرع إطلاق، ممتاز للقريب", sound:"falcon", mag:35, reserve:210, rate:.065, reload:1.15, dmg:18, pellets:1, spread:.022, range:100, kick:.03, muzzle:-.68, color:[.4,.9,1], auto:true, model:"smg" },
+  { id:"lmg", cat:"ar", price:380, name:"رشاش ثقيل LMG", desc:"خزنة 75 طلقة بس تعبئته بطيئة", sound:"falcon", mag:75, reserve:225, rate:.1, reload:2.8, dmg:27, pellets:1, spread:.022, range:150, kick:.05, muzzle:-.96, color:[1,.75,.3], auto:true, model:"lmg" },
+  { id:"sniper", cat:"ar", price:450, name:"قناص الصقر", desc:"ضرر ضخم ومنظار بعيد (كليك يمين)", sound:"falcon", mag:5, reserve:30, rate:1.1, reload:2.2, dmg:95, pellets:1, spread:.002, range:220, kick:.16, muzzle:-1.14, color:[1,.95,.7], auto:false, scope:true, model:"sniper" }
 ];
 const SG_LIST = [
   { id:"pump", cat:"sg", price:230, name:"بامب شوتجن", desc:"قريب: دمج خرافي • بعيد: ضعيف", sound:"shotgun", mag:5, reserve:30, rate:.75, reload:1.5, dmg:14, pellets:8, spread:.085, range:38, kick:.19, muzzle:-.72, color:[1,.5,.18], shotgun:true, model:"sg_pump" },
   { id:"tac", cat:"sg", price:210, name:"تاكتيكال شوتجن", desc:"أسرع في الإطلاق، دمج قوي قريب", sound:"shotgun", mag:8, reserve:40, rate:.48, reload:1.4, dmg:11, pellets:7, spread:.095, range:34, kick:.15, muzzle:-.68, color:[1,.6,.2], shotgun:true, model:"sg_tac" },
-  { id:"heavy", cat:"sg", price:290, name:"هيفي شوتجن", desc:"مدى أطول شوية ودقة أعلى", sound:"shotgun", mag:6, reserve:36, rate:.62, reload:1.55, dmg:13, pellets:8, spread:.06, range:46, kick:.17, muzzle:-.76, color:[1,.45,.15], shotgun:true, model:"sg_heavy" }
+  { id:"heavy", cat:"sg", price:290, name:"هيفي شوتجن", desc:"مدى أطول شوية ودقة أعلى", sound:"shotgun", mag:6, reserve:36, rate:.62, reload:1.55, dmg:13, pellets:8, spread:.06, range:46, kick:.17, muzzle:-.76, color:[1,.45,.15], shotgun:true, model:"sg_heavy" },
+  { id:"autosg", cat:"sg", price:390, name:"أوتو شوتجن", desc:"رش مستمر بخزنة دائرية", sound:"shotgun", mag:12, reserve:48, rate:.3, reload:2.1, dmg:9, pellets:7, spread:.1, range:34, kick:.12, muzzle:-.8, color:[1,.55,.2], shotgun:true, auto:true, model:"sg_auto" },
+  { id:"double", cat:"sg", price:260, name:"دبل باريل", desc:"طلقتين مدمرين من قريب", sound:"shotgun", mag:2, reserve:24, rate:.28, reload:1.6, dmg:17, pellets:9, spread:.1, range:32, kick:.23, muzzle:-.86, color:[1,.45,.12], shotgun:true, model:"sg_double" }
 ];
 const HEAL_LIST = [
   { id:"medkit", cat:"heal", price:140, name:"ميدكيت كامل", desc:"مستطيل بعلامة + حمراء • يرجع الدم 150", amount:150, count:2, kind:"heal", color:[.95,.96,.98] },
@@ -786,14 +841,45 @@ function getItemMesh(item) {
       box(b, -.032,.025,-.54, .042,.042,.46, steel);
       box(b, .032,.025,-.54, .042,.042,.46, steel);
       box(b, 0,.025,-.78, .12,.068,.08, black);
-      box(b, 0,-.042,-.48, .13,.078,.22, wood);
+      box(b, 0,-.042,-.48, .13,.078,.22, item.id === "autosg" ? [.3,.34,.4] : wood);
       for (let k = 0; k < 5; k++) box(b, 0,-.042,-.39-k*.042, .138,.084,.014, black);
+      if (item.id === "autosg") { box(b, 0,-.145,-.27, .11,.17,.14, black); box(b, 0,-.145,-.27, .124,.1,.1, rail); box(b, 0,-.145,-.27, .132,.03,.104, gold); }
+      if (item.id === "double") { box(b, -.032,.025,-.84, .046,.046,.14, steel); box(b, .032,.025,-.84, .046,.046,.14, steel); box(b, 0,.025,-.92, .116,.05,.025, gold); }
       box(b, 0,-.04,.06, .105,.12,.26, wood);
       box(b, 0,-.065,.19, .112,.16,.05, [.78,.26,.14]);
       box(b, 0,-.11,-.08, .06,.11,.07, black);
       return;
     }
-    const bodyCol = item.id === "scar" ? tan : item.id === "ak" ? gold : [.38,.42,.48];
+    const bodyCol = item.id === "scar" ? tan : item.id === "ak" ? gold : item.id === "smg" ? [.16,.42,.56] : item.id === "lmg" ? [.34,.4,.24] : item.id === "sniper" ? [.2,.34,.28] : [.38,.42,.48];
+    if (item.id === "sniper") {
+      box(b, 0,0,-.2, .095,.11,.42, bodyCol);
+      box(b, 0,-.01,-.53, .08,.08,.26, bodyCol);
+      box(b, 0,.015,-.84, .032,.032,.42, steel);
+      box(b, 0,.015,-1.08, .058,.058,.09, black);
+      box(b, 0,.125,-.22, .06,.06,.3, rail);
+      box(b, 0,.125,-.39, .082,.082,.07, black);
+      box(b, 0,.125,-.05, .074,.074,.06, black);
+      box(b, 0,.125,-.427, .05,.05,.006, [.3,.75,1]);
+      box(b, 0,.075,-.13, .028,.045,.03, steel); box(b, 0,.075,-.31, .028,.045,.03, steel);
+      box(b, .07,.02,-.08, .07,.022,.022, gold);
+      box(b, 0,-.09,-.24, .056,.09,.1, black);
+      box(b, 0,-.1,-.04, .056,.12,.07, black);
+      box(b, 0,-.02,.1, .07,.09,.22, bodyCol);
+      box(b, 0,-.04,.23, .082,.14,.05, black);
+      return;
+    }
+    if (item.id === "smg") {
+      box(b, 0,0,-.2, .1,.12,.3, bodyCol);
+      box(b, 0,.005,-.42, .084,.09,.16, black);
+      box(b, 0,.014,-.55, .042,.042,.12, steel);
+      box(b, 0,.014,-.62, .062,.062,.06, gold);
+      box(b, 0,.07,-.26, .048,.018,.34, rail);
+      box(b, 0,.11,-.2, .06,.06,.04, rail); box(b, 0,.115,-.178, .03,.03,.006, [.2,1,.5]);
+      box(b, 0,-.17,-.28, .05,.24,.06, black); box(b, 0,-.295,-.28, .062,.022,.07, gold);
+      box(b, 0,-.1,-.08, .056,.12,.07, black);
+      box(b, 0,.01,.04, .03,.03,.18, steel); box(b, 0,-.03,.14, .06,.12,.04, black);
+      return;
+    }
     const handguard = item.id === "ak" ? [.45,.28,.16] : bodyCol;
     box(b, 0,0,-.2, .095,.115,.38, bodyCol);
     box(b, 0,-.005,-.52, .086, .095, .3, handguard);
@@ -812,6 +898,11 @@ function getItemMesh(item) {
     box(b, .033,.13,-.2, .01,.075,.05, rail);
     box(b, 0,.168,-.2, .075,.01,.05, rail);
     box(b, 0,.128,-.2, .01,.01,.005, [1,.15,.1]);
+    if (item.id === "lmg") {
+      box(b, 0,-.16,-.25, .13,.15,.17, [.22,.27,.16]); box(b, 0,-.16,-.25, .138,.03,.176, gold);
+      box(b, -.05,-.11,-.66, .018,.17,.018, steel); box(b, .05,-.11,-.66, .018,.17,.018, steel);
+      box(b, 0,.014,-.82, .05,.05,.18, black);
+    }
   });
   MESH_CACHE[key] = m; return m;
 }
@@ -1144,13 +1235,22 @@ function spawnFoe() {
     walk:0, cover:null, look:{ shirt:COLORS[id % COLORS.length][1], pants:PANTS[id % PANTS.length], skin:SKINS[id % SKINS.length], hat:["helmet","cap","helmet","visor"][id % 4], outfit:["striker","armored","scout"][id % 3], pack:id%2 === 0 },
     name:NAMES[id % NAMES.length], color:COLORS[id % COLORS.length][1] });
 }
+// the body tips backwards (away from the killer), hits the ground, bounces once and stays a few seconds
+function addCorpse(x, y, z, yaw, look, killer) {
+  let vx = Math.sin(yaw), vz = Math.cos(yaw);
+  if (killer) { const dx = x-killer.x, dz = z-killer.z, l = Math.hypot(dx, dz) || 1; vx = dx/l; vz = dz/l; yaw = Math.atan2(vx, vz); }
+  corpses.push({ x, y, z, yaw, look, t:0, vx:vx*2.2, vz:vz*2.2, vy:0 });
+}
+function corpseAngle(t) {
+  if (t < .75) return 1.52 * Math.pow(t/.75, 2.2);
+  return 1.52 - (t < 1.05 ? Math.sin((t-.75)/.3*Math.PI)*.12 : 0);
+}
 function killFoe(e) {
   enemies.splice(enemies.indexOf(e), 1);
   P.elims++; P.score += 100; SETTINGS.coins += 35; save(); updateCoinsUI(); Sound.kill();
   burst(e.x, e.y+1.1, e.z, [1,.75,.3], 16, 6.5, .45, .07);
   notify("تم القضاء على " + e.name + " (+35 عملة)");
-  const dx = e.x - P.x, dz = e.z - P.z, dl = Math.hypot(dx, dz) || 1;
-  corpses.push({ x:e.x, y:e.y, z:e.z, yaw:e.yaw, look:e.look, t:0, vx:(dx/dl)*5.5, vz:(dz/dl)*5.5, vy:3.8, spin:rnd(-1,1)*1.4 });
+  addCorpse(e.x, e.y, e.z, e.yaw, e.look, P);
   if (SETTINGS.entryMode === "bots") {
     const count = SETTINGS.mode === "double" ? 2 : 1;
     for (let i = 0; i < count; i++) pending.push(2.4 + i*.5);
@@ -1159,7 +1259,7 @@ function killFoe(e) {
 function reset() {
   if (deathTimer) { clearTimeout(deathTimer); deathTimer = null; }
   $("deathOverlay").classList.remove("show");
-  buildWorld(SETTINGS.map); rules = DIFF[SETTINGS.diff] || DIFF.medium;
+  buildWorld(room ? room.map : SETTINGS.map); rules = DIFF[SETTINGS.diff] || DIFF.medium;
   const L = baseSlots();
   corpses = []; navT = 0; netSyncT = 0; setWeather(SETTINGS.weather, true);
   Object.assign(P, { x:0, z:14, y:height(0,14), yaw:0, pitch:0, vy:0, ground:true, hp:MAX_HP, shield:50, score:0, elims:0, slot:0,
@@ -1168,6 +1268,7 @@ function reset() {
     reserve:L.map(it => it ? (it.reserve || 0) : 0),
     cool:0, reload:0, recoil:0, flash:0, bob:0, zoom:false, hurt:0, shHurt:0, slide:0, sdx:0, sdz:0, vx:0, vz:0,
     lean:0, swapAnim:0, swapPrev:null });
+  if (inRoom()) { P.x = rnd(-6, 6); P.z = 14 + rnd(-3, 3); P.y = height(P.x, P.z); push(P, .45, 2); }
   enemies = []; shots = []; bits = []; holes = []; tracers = []; pending = []; nextId = 0; timeLeft = SETTINGS.minutes*60; stick.x = stick.y = 0; keys = {}; firing = false; shake = 0; emptyAlertT = 0;
   if (SETTINGS.entryMode === "bots") {
     for (let i = 0, n = +SETTINGS.foes || rules.foes; i < n; i++) spawnFoe();
@@ -1176,7 +1277,7 @@ function reset() {
 }
 const eyeH = () => P.slide > 0 ? 1.05 : 1.85;
 const aim = () => { const c = Math.cos(P.pitch); return [-Math.sin(P.yaw)*c, Math.sin(P.pitch), -Math.cos(P.yaw)*c]; };
-function zoom(on) { P.zoom = on; const it = P.slots[P.slot]; $("crosshair").style.display = on && it && !it.kind ? "none" : "block"; }
+function zoom(on) { P.zoom = on; const it = P.slots[P.slot]; $("crosshair").style.display = on && it && !it.kind && !it.scope ? "none" : "block"; $("scopeOverlay").style.display = on && it && it.scope ? "block" : "none"; }
 function switchSlot(i) {
   if (i === P.slot || i < 0 || i > 3) return;
   P.swapPrev = P.slots[P.slot];
@@ -1200,7 +1301,7 @@ function interactF() {
   }
   if (nearChest && !nearChest.opened) {
     nearChest.opened = true; Sound.chest();
-    const pool = [SG_LIST[0], SG_LIST[1], HEAL_LIST[0], HEAL_LIST[1], SHIELD_LIST[0], SHIELD_LIST[1], AR_LIST[1]];
+    const pool = [SG_LIST[0], SG_LIST[1], HEAL_LIST[0], HEAL_LIST[1], SHIELD_LIST[0], SHIELD_LIST[1], AR_LIST[1], AR_LIST[3], AR_LIST[5], SG_LIST[4]];
     const item = pool[Math.floor(Math.random() * pool.length)];
     lootDrops.push({ x:nearChest.x, y:nearChest.y+.25, z:nearChest.z, item, rot:0 });
     burst(nearChest.x, nearChest.y+.8, nearChest.z, [1,.85,.2], 16, 4.5, .5, .09);
@@ -1261,6 +1362,7 @@ function fireWeapon() {
     }
     if (SETTINGS.entryMode !== "bots") {
       for (const rp of remotePlayers.values()) {
+        if (rp.dead) continue;
         const ox = rp.x-eye[0], oz = rp.z-eye[2], a = d[0]*d[0]+d[2]*d[2]; if (a < 1e-6) continue;
         const t = (ox*d[0]+oz*d[2])/a, miss = Math.hypot(eye[0]+d[0]*t-rp.x, eye[2]+d[2]*t-rp.z), y = eye[1]+d[1]*t - rp.y;
         if (t > 0 && t < best && miss < .52 && y > 0 && y < 1.98) { best = t; remoteHit = rp; foe = null; }
@@ -1331,6 +1433,7 @@ function hud() {
   });
 }
 function finishOver(dead) {
+  document.body.classList.remove("playing");
   $("deathOverlay").classList.remove("show");
   const old = SETTINGS.best[SETTINGS.diff] || 0, record = P.score > old;
   if (record) { SETTINGS.best[SETTINGS.diff] = P.score; }
@@ -1347,8 +1450,8 @@ function end(dead) {
   if (dead) {
     state = "dying"; deathT = 0;
     Sound.death();
-    corpses.push({ x:P.x, y:P.y, z:P.z, yaw:P.yaw, look:myLook(), t:0, vx:0, vz:0, vy:2.5, spin:.8 });
-    setTimeout(() => { if (state === "dying") $("deathOverlay").classList.add("show"); }, 950);
+    addCorpse(P.x, P.y, P.z, P.yaw, myLook(), null);
+    setTimeout(() => { if (state === "dying") $("deathOverlay").classList.add("show"); }, 1300);
     deathTimer = setTimeout(() => { state = "over"; finishOver(true); }, 2800);
   } else {
     state = "over"; finishOver(false);
@@ -1387,17 +1490,21 @@ function update(dt) {
   clock += dt; updateAir(dt);
   shake = Math.max(0, shake - dt*.18);
   for (const rp of remotePlayers.values()) rp.flash = Math.max(0, (rp.flash || 0) - dt);
-  if (state === "dying") { deathT += dt; orbit += dt*.65; return; }
+  if (state !== "paused") {   // bodies and effects keep animating, also while I am dying
+    for (let i = corpses.length-1; i >= 0; i--) {
+      const c = corpses[i]; c.t += dt;
+      c.x += c.vx*dt; c.z += c.vz*dt; c.vx *= Math.max(0, 1-dt*3.5); c.vz *= Math.max(0, 1-dt*3.5);
+      const g = floorAt(c.x, c.z, c.y, .3); c.vy -= 18*dt; c.y += c.vy*dt; if (c.y <= g) { c.y = g; c.vy = 0; }
+      if (c.t > 6) corpses.splice(i, 1);
+    }
+    for (let i = bits.length-1; i >= 0; i--) { const b = bits[i]; b.x += b.vx*dt; b.y += b.vy*dt; b.z += b.vz*dt; b.vy -= 13*dt; b.life -= dt; if (b.life <= 0) bits.splice(i, 1); }
+    for (let i = tracers.length-1; i >= 0; i--) if ((tracers[i].at += 320*dt) > tracers[i].len + 4) tracers.splice(i, 1);
+  }
+  if (state === "dying") { deathT += dt; orbit += dt*.25; return; }
   if (state === "menu" || state === "over") { orbit += dt*.12; return; }
   if (state !== "playing") return;
-  timeLeft -= dt; if (timeLeft <= 0) { timeLeft = 0; hud(); return end(false); }
+  if (SETTINGS.entryMode === "bots") { timeLeft -= dt; if (timeLeft <= 0) { timeLeft = 0; hud(); return end(false); } }
   if ((navT -= dt) <= 0) { navT = .5; if (rules.path) flow(P.x, P.z); }
-  for (let i = corpses.length-1; i >= 0; i--) {
-    const c = corpses[i]; c.t += dt;
-    c.x += c.vx*dt; c.z += c.vz*dt; c.vx *= Math.max(0, 1-dt*2.4); c.vz *= Math.max(0, 1-dt*2.4);
-    const g = height(c.x, c.z); c.vy -= 14*dt; c.y += c.vy*dt; if (c.y < g) { c.y = g; c.vy = 0; }
-    if (c.t > 3.2) corpses.splice(i, 1);
-  }
   if ((radarT -= dt) <= 0) { radarT = .08; drawRadar(); }
   for (const k of ["cool","reload","flash","slide"]) {
     const was = P[k]; P[k] = Math.max(0, P[k]-dt);
@@ -1469,8 +1576,6 @@ function update(dt) {
     }
     if (p.life <= 0) shots.splice(i, 1);
   }
-  for (let i = bits.length-1; i >= 0; i--) { const b = bits[i]; b.x += b.vx*dt; b.y += b.vy*dt; b.z += b.vz*dt; b.vy -= 13*dt; b.life -= dt; if (b.life <= 0) bits.splice(i, 1); }
-  for (let i = tracers.length-1; i >= 0; i--) if ((tracers[i].at += 320*dt) > tracers[i].len + 4) tracers.splice(i, 1);
   hud();
 }
 
@@ -1491,6 +1596,7 @@ function drawRadar() {
     dot(P.x+ex*m, P.z+ez*m, "#ff3333", d > R ? 1.5 : 2.6);
   }
   for (const rp of remotePlayers.values()) {
+    if (rp.dead) continue;
     let ex = rp.x-P.x, ez = rp.z-P.z; const d = Math.hypot(ex, ez), m = Math.min(1, (R-3)/(d || 1));
     dot(P.x+ex*m, P.z+ez*m, "#38bdf8", d > R ? 1.8 : 3.0);
   }
@@ -1503,7 +1609,7 @@ function render() {
   const aspect = canvas.width / Math.max(1, canvas.height), base = SETTINGS.fov*Math.PI/180;
   const inGame = state === "playing" || state === "paused";
   const cur = inGame ? P.slots[P.slot] : null;
-  const fov = inGame && P.zoom && cur && !cur.kind ? base*.68 : base;
+  const fov = inGame && P.zoom && cur && !cur.kind ? base*(cur.scope ? .34 : .68) : base;
   const amb = air.light.map(v => v*SETTINGS.bright);
   gl.uniform3fv(U.uAmb, amb);
   if (state === "menu" && $("tab-character").classList.contains("active")) drawPreview();
@@ -1540,11 +1646,15 @@ function render() {
     drawHuman(e.x, e.y, e.z, e.yaw, e.flash > 0 ? { ...e.look, shirt:[1.6,1.4,.7], skin:[1.5,1.2,.9] } : e.look, e.walk);
   }
   for (const rp of remotePlayers.values()) {
+    if (rp.dead) continue;
     draw(shadow, M4.trs(M, rp.x, rp.y+.03, rp.z), undefined, true, .42);
     const lk = rp.look || myLook();
     drawHuman(rp.x, rp.y, rp.z, rp.yaw, rp.flash > 0 ? { ...lk, shirt:[1.6,1.4,.7], skin:[1.5,1.2,.9] } : lk, rp.walk || 0);
   }
-  for (const c of corpses) drawHuman(c.x, c.y+.12, c.z, c.yaw, c.look, 0, Math.min(1.58, c.t*5.5), c.t*c.spin);
+  for (const c of corpses) {
+    draw(shadow, M4.trs(M, c.x, height(c.x, c.z)+.03, c.z), undefined, true, .42);
+    drawHuman(c.x, c.y + .14*Math.min(1, c.t/.75), c.z, c.yaw, c.look, 0, corpseAngle(c.t));
+  }
   for (const t of tracers) {
     const head = Math.min(t.at, t.len), len = Math.min(3.5, head, t.len - Math.max(0, t.at-3.5)); if (len <= 0) continue;
     const m = head - len/2, d = t.dir;
@@ -1567,11 +1677,11 @@ function render() {
   const x = (ads ? 0 : .24) + Math.cos(P.bob*.5)*.014*k + P.lean*.09;
   const y = (ads ? -.13 : -.22) - Math.abs(Math.sin(P.bob))*.016*k - dip*.2 + dropY;
   const tilt = P.reload > 0 ? -.55 : 0, z = -.42 + P.recoil*(ads ? .4 : .8);
-  if (shownItem) {
+  if (shownItem && !(ads && shownItem.scope)) {
     draw(getItemMesh(shownItem), M4.trs(M, x, y, z, P.recoil*(ads ? .2 : .8)+tilt, ads ? 0 : .05, tilt*.4 + headLeanRoll));
     if (SETTINGS.hands && !shownItem.kind) { draw(sleeveMesh, M, COLORS[SETTINGS.colorIdx][1]); draw(handMesh, M, SKINS[SETTINGS.skin]); }
     if (P.flash > 0 && !shownItem.kind && sw === 0) { const s = rnd(.75, 1.2); draw(flameMesh, M4.trs(M, x - (ads ? 0 : .035), y+.012, z+(shownItem.muzzle||-.8), 0, 0, rnd(0, 3), s, s, s), undefined, true); }
-  } else if (SETTINGS.hands) {
+  } else if (!shownItem && SETTINGS.hands) {
     draw(sleeveMesh, M4.trs(M, .18, -.26, -.38), COLORS[SETTINGS.colorIdx][1]);
     draw(handMesh, M4.trs(M, .18, -.26, -.38), SKINS[SETTINGS.skin]);
   }
@@ -1704,67 +1814,47 @@ function renderAllShop() {
 $("unequipAllBtn").onclick = () => { SETTINGS.equipped = { ar:null, sg:null, heal:null, shield:null }; save(); renderAllShop(); notify("تم إلغاء استخدام كل العتاد"); };
 
 function enterMatch() {
-  reset(); state = "playing"; ["startOverlay","pauseOverlay","overOverlay"].forEach(i => $(i).classList.add("hidden"));
+  reset(); state = "playing"; document.body.classList.add("playing"); ["startOverlay","pauseOverlay","overOverlay"].forEach(i => $(i).classList.add("hidden"));
   $("hud").style.display = "block"; clearTouch(); showTouch(); applyLook();
   if (document.activeElement) document.activeElement.blur(); lock();
 }
 
 function rematch() {
-  if (SETTINGS.entryMode !== "bots" && wsClient && wsClient.readyState === WebSocket.OPEN && myNetId) {
-    Sound.init();
-    enterMatch();
-    notify("إعادة المباراة في نفس الغرفة");
-  } else {
-    start();
-  }
+  if (SETTINGS.entryMode === "bots") return start();
+  if (inRoom() && wsClient && wsClient.readyState === WebSocket.OPEN) { Sound.init(); enterMatch(); notify("إعادة المباراة في نفس الغرفة"); }
+  else { leaveRoom(); setRoomErr("خرجت من الغرفة، ادخل تاني."); }
+}
+
+function dropSocket() {
+  const ws = wsClient; wsClient = null; myNetId = null; remotePlayers.clear();
+  if (ws) try { ws.close(); } catch (e) {}
 }
 
 async function start() {
   if (isStartingMatch) return;
   Sound.init(); setRoomErr("");
+  if (inRoom()) return enterMatch();
   const mode = SETTINGS.entryMode || "random";
   let code = cleanCode($("roomCodeInput").value);
-  const look = myLook();
 
-  if (mode === "bots") {
-    remotePlayers.clear(); myNetId = null;
-    save(); syncEntryUI(); enterMatch(); return;
-  }
+  if (mode === "bots") { dropSocket(); save(); syncEntryUI(); enterMatch(); return; }
+  if (mode === "join" && code.length < 4) return setRoomErr("اكتب رمز غرفة صحيح (4 أو 5 أرقام).");
+  if (mode === "create" && !createVis) return setRoomErr("اختار الأول: غرفة عامة ولا خاصة؟");
 
-  if (mode === "join") {
-    if (code.length < 4) { setRoomErr("اكتب رمز غرفة صحيح (4 أو 5 أرقام)."); return; }
-    isStartingMatch = true;
-    try {
-      await sendLobbyCommand({ type: "join", mode: "join", code, name: SETTINGS.playerName, look });
-      SETTINGS.roomCode = code; save(); syncEntryUI(); enterMatch();
-    } catch (e) {
-      setRoomErr(e.message || "تعذر التحقق من الرمز.");
-    } finally {
-      isStartingMatch = false;
-    }
-    return;
-  }
-
-  if (mode === "create") {
-    if (code.length < 4) code = makeRoomCode();
-    isStartingMatch = true;
-    try {
-      const res = await sendLobbyCommand({ type: "join", mode: "create", code, name: SETTINGS.playerName, look });
-      SETTINGS.roomCode = cleanCode(res.room || code); save(); syncEntryUI(); enterMatch();
-    } catch (e) {
-      setRoomErr(e.message || "تعذر إنشاء الغرفة على السيرفر.");
-    } finally {
-      isStartingMatch = false;
-    }
-    return;
-  }
-
+  const payload = { type:"join", mode, name:SETTINGS.playerName, look:myLook(), map:SETTINGS.map };
+  if (mode === "join") payload.code = code;
+  if (mode === "create") { payload.visibility = createVis; if (createVis === "private") payload.code = code.length < 4 ? makeRoomCode() : code; }
   isStartingMatch = true;
+  setRoomErr("جاري الاتصال بالسيرفر...");
   try {
-    const res = await sendLobbyCommand({ type: "join", mode: "random", name: SETTINGS.playerName, look });
-    SETTINGS.roomCode = cleanCode(res.room || ""); save(); syncEntryUI(); enterMatch();
+    const res = await sendLobbyCommand(payload);
+    const isPublic = res.public !== undefined ? !!res.public : payload.visibility === "public" || mode === "random";
+    room = { code:isPublic ? "" : cleanCode(res.room), isPublic, map:MAPS[res.map] ? res.map : SETTINGS.map };
+    if (!isPublic) SETTINGS.roomCode = room.code;
+    setRoomErr(""); save(); syncEntryUI(); enterMatch();
   } catch (e) {
-    setRoomErr(e.message || "تعذر الدخول لغرفة عامة الآن.");
+    dropSocket();
+    setRoomErr(e.message || "تعذر دخول الغرفة.");
   } finally {
     isStartingMatch = false;
   }
@@ -1773,12 +1863,40 @@ async function start() {
 function menu() {
   if (deathTimer) { clearTimeout(deathTimer); deathTimer = null; }
   $("deathOverlay").classList.remove("show");
-  if (wsClient && wsClient.readyState === WebSocket.OPEN) {
-    try { wsClient.close(); } catch (e) {}
-  }
-  wsClient = null; myNetId = null; remotePlayers.clear();
-  state = "menu"; $("hud").style.display = "none"; $("touch").style.display = "none"; $("damageFlash").style.opacity = 0; $("shieldFlash").style.opacity = 0; zoom(false); $("pauseOverlay").classList.add("hidden"); $("overOverlay").classList.add("hidden"); $("startOverlay").classList.remove("hidden");
+  if (inRoom()) netSend({ type:"away" });
+  state = "menu"; document.body.classList.remove("playing"); corpses = []; $("hud").style.display = "none"; $("touch").style.display = "none"; $("damageFlash").style.opacity = 0; $("shieldFlash").style.opacity = 0; $("slideVignette").style.opacity = 0; zoom(false);
+  if (document.pointerLockElement) document.exitPointerLock();
+  $("pauseOverlay").classList.add("hidden"); $("overOverlay").classList.add("hidden"); $("startOverlay").classList.remove("hidden");
+  syncEntryUI();
 }
+function leaveRoom() {
+  netSend({ type:"leave" });
+  room = null; dropSocket();
+  buildWorld(SETTINGS.map);
+  menu();
+}
+
+// ---------- player name ----------
+function openName(first) {
+  if (state === "playing") pause();
+  $("nameModalInput").value = first && SETTINGS.playerName === "لاعب MO7" ? "" : SETTINGS.playerName;
+  $("nameCancelBtn").style.display = first ? "none" : "";
+  $("nameModal").classList.remove("hidden");
+  $("nameModalInput").focus();
+}
+function setName(v) {
+  SETTINGS.playerName = v; SETTINGS.nameSet = true; save();
+  $("nameInput").value = v;
+  if (inRoom()) netSend({ type:"profile", name:v, look:myLook() });
+  renderRoomBar();
+}
+$("nameChip").onclick = e => { e.stopPropagation(); Sound.init(); openName(false); };
+$("nameOkBtn").onclick = () => { const v = $("nameModalInput").value.trim().slice(0, 16); if (!v) return $("nameModalInput").focus(); setName(v); $("nameModal").classList.add("hidden"); };
+$("nameCancelBtn").onclick = () => $("nameModal").classList.add("hidden");
+$("nameModalInput").onkeydown = e => { e.stopPropagation(); if (e.key === "Enter") $("nameOkBtn").click(); };
+$("leaveBtn").onclick = e => { e.stopPropagation(); e.currentTarget.blur(); Sound.init(); leaveRoom(); };
+$("visPublic").onclick = () => { createVis = "public"; setRoomErr(""); syncEntryUI(); };
+$("visPrivate").onclick = () => { createVis = "private"; if (cleanCode(SETTINGS.roomCode).length < 4) SETTINGS.roomCode = makeRoomCode(); setRoomErr(""); save(); syncEntryUI(); };
 $("playBtn").onclick = start;
 $("againBtn").onclick = $("restartBtn").onclick = rematch;
 $("resumeBtn").onclick = resume; $("menuBtn1").onclick = $("menuBtn2").onclick = menu;
@@ -1787,7 +1905,7 @@ $("modeRandom").onclick = () => { SETTINGS.entryMode = "random"; setRoomErr("");
 $("modeCreate").onclick = () => { SETTINGS.entryMode = "create"; if (cleanCode(SETTINGS.roomCode).length < 4) SETTINGS.roomCode = makeRoomCode(); setRoomErr(""); save(); syncEntryUI(); };
 $("modeJoin").onclick = () => { SETTINGS.entryMode = "join"; setRoomErr(""); save(); syncEntryUI(); };
 $("modeBots").onclick = () => { SETTINGS.entryMode = "bots"; setRoomErr(""); save(); syncEntryUI(); };
-$("genCodeBtn").onclick = () => { SETTINGS.entryMode = "create"; SETTINGS.roomCode = makeRoomCode(); setRoomErr(""); save(); syncEntryUI(); notify("رمز جديد: " + SETTINGS.roomCode); };
+$("genCodeBtn").onclick = () => { SETTINGS.entryMode = "create"; createVis = "private"; SETTINGS.roomCode = makeRoomCode(); setRoomErr(""); save(); syncEntryUI(); notify("رمز جديد: " + SETTINGS.roomCode); };
 $("copyCodeBtn").onclick = () => {
   const c = cleanCode($("roomCodeInput").value || SETTINGS.roomCode);
   if (!c) return notify("مفيش رمز للنسخ");
@@ -1826,11 +1944,13 @@ for (const k of ["fov","masterVol","sfxVol","sens","touchSens","bright","chSize"
 }
 $("fovVal").textContent = SETTINGS.fov;
 for (const k of ["bob","hands","showFps","radarOn","invert"]) { $(k).checked = SETTINGS[k]; $(k).onchange = () => { SETTINGS[k] = $(k).checked; applyLook(); save(); }; }
-$("nameInput").value = SETTINGS.playerName; $("nameInput").oninput = e => { SETTINGS.playerName = e.target.value.trim() || "لاعب MO7"; save(); };
+$("nameInput").value = SETTINGS.playerName; $("nameInput").oninput = e => { SETTINGS.playerName = e.target.value.trim() || "لاعب MO7"; save(); renderRoomBar(); };
+$("nameInput").onchange = () => { if (inRoom()) netSend({ type:"profile", name:SETTINGS.playerName, look:myLook() }); };
 pv.addEventListener("pointerdown", e => { drag = e.clientX; }); addEventListener("pointerup", () => drag = null); addEventListener("pointermove", e => { if (drag !== null) { ang += (e.clientX-drag)*.02; drag = e.clientX; } }); pv.style.touchAction = "none";
 
 syncEntryUI(); updateCoinsUI(); renderAllShop(); buildWorld(SETTINGS.map); P.slot = 0; P.zoom = false;
 setWeather(SETTINGS.weather, true); air.fog = [...(wx.fog || map.fog)]; applyLook(); showTouch(); requestAnimationFrame(loop);
+if (!SETTINGS.nameSet) openName(true);
 })();
 </script>
 </body>
