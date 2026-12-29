@@ -423,6 +423,20 @@ body.showroom-page #lobbyOverlay #drawer-shop{padding-right:55vw!important}
 @media(max-width:650px){.playHubCards{grid-template-columns:1fr}.playHubCard{min-height:150px;padding:16px}.playHubCard .emoji{font-size:2rem}}
 .brTag{display:inline-block;padding:4px 9px;border-radius:99px;background:#6d3d13;color:#ffe5a1;font-size:.68rem;font-weight:900;margin-inline-start:7px}
 
+
+@media(max-width:700px){
+  #topStats{top:7px;left:7px;gap:5px}
+  #topStats .card{padding:6px 8px}
+  #board{top:7px;right:7px;min-width:125px;padding:6px 8px}
+  #healthCard{top:66px;bottom:auto;left:7px;min-width:min(47vw,220px);padding:7px 9px;border-radius:11px}
+  #ammoCard{top:66px;bottom:auto;right:7px;min-width:110px;padding:7px 9px;border-radius:11px}
+  #ammoText{font-size:1.25rem}
+  #hotbar{bottom:7px;gap:3px;max-width:98vw}
+  .hslot{width:clamp(55px,18vw,86px);padding:5px 5px;border-radius:9px}
+  .hslot .hname{font-size:.66rem}
+  .hslot .hammo{font-size:.65rem}
+  #notif{top:125px;font-size:.78rem}
+}
 </style>
 </head>
 <body>
@@ -1968,12 +1982,14 @@ setInterval(() => { if (state === "paused" && inRoom()) sendState(); }, 500);
 function hud() {
   $("scoreVal").textContent = P.score; $("elimVal").textContent = P.elims;
   $("enemyVal").textContent = SETTINGS.entryMode === "bots" ? enemies.length : remotePlayers.size;
+  const showTimer = SETTINGS.entryMode === "bots" && !brScene;
+  $("timerBox").style.display = showTimer ? "block" : "none";
   const t = Math.max(0, timeLeft);
   $("timerVal").textContent = String(t/60|0).padStart(2,"0") + ":" + String(t%60|0).padStart(2,"0");
   $("shVal").textContent = Math.ceil(P.shield); $("shFill").style.width = P.shield + "%";
   $("hpVal").textContent = Math.ceil(P.hp) + "/" + MAX_HP; $("hpFill").style.width = (P.hp / MAX_HP * 100) + "%";
   const cur = P.slot===4 ? null : P.slots[P.slot];
-  $("weaponName").textContent = P.slot===4 ? "قنبلة MO7" : cur ? cur.name : "بدون سلاح";
+  $("weaponName").textContent = P.slot===4 ? "قنبلة MO7" : cur ? cur.name : (brScene ? "" : "بدون سلاح");
   $("ammoText").innerHTML = P.slot===4 ? "×"+(P.grenades||0) : cur ? (cur.kind ? "×" + P.ammo[P.slot] : P.ammo[P.slot] + " <span>/ " + P.reserve[P.slot] + "</span>") : "-";
   for (let i = 0; i < 4; i++) {
     const it = P.slots[i];
@@ -1994,7 +2010,7 @@ function hud() {
   });
 }
 function finishOver(dead) {
-  document.body.classList.remove("playing");
+  document.body.classList.remove("playing", "battleroyale");
   $("deathOverlay").classList.remove("show");
   const old = SETTINGS.best[SETTINGS.diff] || 0, record = P.score > old;
   if (record) SETTINGS.best[SETTINGS.diff] = P.score;
@@ -2088,13 +2104,13 @@ function update(dt) {
   if (state === "over" || state === "lobby3D" || state === "locker3D" || state === "shop3D") { orbit += dt*.14; return; }
   if (state !== "playing") return;
   if (brScene && brScene.phase === "bus") {
+    // Keep the bus flying until this player chooses to jump with Space.
     brScene.t += dt;
-    const k = Math.min(1, brScene.t / 15);
+    const k = Math.min(1, brScene.t / 90);
     P.x = brScene.startX + (brScene.endX - brScene.startX) * k;
     P.z = brScene.startZ + (brScene.endZ - brScene.startZ) * k;
     P.y = height(P.x, P.z) + 38;
     P.vy = 0; P.ground = false;
-    if (k >= 1) { brScene.phase = "drop"; P.vy = -2; notify("اقفز الآن! أنت تهبط إلى ساحة المعركة"); }
     hud();
     return;
   }
@@ -2104,6 +2120,10 @@ function update(dt) {
   }
   if (brScene && brScene.phase === "drop" && P.ground) {
     brScene.phase = "active";
+    if (!brScene.landed) {
+      brScene.landed = true;
+      netSend({ type:"br_land", x:P.x, z:P.z });
+    }
     notify("وصلت إلى الأرض — اجمع الأسلحة من الصناديق");
   }
   if (SETTINGS.entryMode === "bots" && !brScene) { timeLeft -= dt; if (timeLeft <= 0) { timeLeft = 0; hud(); return end(false); } }
@@ -2262,6 +2282,11 @@ function render() {
     const dist = 3.2 + Math.min(5.5, deathT*1.8), h = Math.max(1.4, 2.6 - deathT*.08);
     cam = [tx + Math.cos(orbit)*dist, ty + h, tz + Math.sin(orbit)*dist];
     M4.lookAt(view, cam, [tx, ty + 1.1, tz], [0,1,0]);
+  } else if (inGame && brScene && brScene.phase === "bus") {
+    // Third-person framing makes the blue bus clearly visible during flight.
+    const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw);
+    cam = [P.x + sy*20, P.y + 8, P.z + cy*20];
+    M4.lookAt(view, cam, [P.x + sy*9, P.y + 1.2, P.z + cy*9], [0,1,0]);
   } else if (inGame) {
     const jx = (Math.random()-.5)*shake, jy = (Math.random()-.5)*shake;
     const lo = leanOff(); cam = [P.x+lo[0] + jx, P.y+eyeH()-dip + jy - Math.abs(P.lean)*.08, P.z+lo[1]];
@@ -2370,9 +2395,9 @@ function render() {
   const tilt = P.reload > 0 ? -.55 : 0, z = -.42 + P.recoil*(ads ? .4 : .8);
   if (shownItem && !(ads && shownItem.scope)) {
     draw(getItemMesh(shownItem), M4.trs(M, x, y, z, P.recoil*(ads ? .2 : .8)+tilt, ads ? 0 : .05, tilt*.4 + headLeanRoll));
-    if (SETTINGS.hands && !shownItem.kind) { draw(sleeveMesh, M, COLORS[SETTINGS.colorIdx][1]); draw(handMesh, M, SKINS[SETTINGS.skin]); }
+    if (SETTINGS.hands && !shownItem.kind && !(brScene && brScene.phase === "bus")) { draw(sleeveMesh, M, COLORS[SETTINGS.colorIdx][1]); draw(handMesh, M, SKINS[SETTINGS.skin]); }
     if (P.flash > 0 && !shownItem.kind && sw === 0) { const s = rnd(.75, 1.2); draw(flameMesh, M4.trs(M, x - (ads ? 0 : .035), y+.012, z+(shownItem.muzzle||-.8), 0, 0, rnd(0, 3), s, s, s), undefined, true); }
-  } else if (!shownItem && SETTINGS.hands) {
+  } else if (!shownItem && SETTINGS.hands && !(brScene && brScene.phase === "bus")) {
     draw(sleeveMesh, M4.trs(M, .18, -.26, -.38), COLORS[SETTINGS.colorIdx][1]);
     draw(handMesh, M4.trs(M, .18, -.26, -.38), SKINS[SETTINGS.skin]);
   }
@@ -2399,7 +2424,15 @@ addEventListener("keydown", e => {
   if (e.code === "KeyQ" || e.code === "KeyE") Sound.lean();
   if (e.code === "KeyR") reload();
   if (e.code === "KeyF") interactF();
-  if (e.code === "Space" && P.ground) { P.vy = 9.2; P.ground = false; P.slide = 0; Sound.jump(); }
+  if (e.code === "Space" && brScene && brScene.phase === "bus") {
+    brScene.phase = "drop";
+    P.vy = -2; P.ground = false; P.slide = 0;
+    netSend({ type:"br_jump" });
+    Sound.jump();
+    notify("قفزت من الباص! وجّه نفسك لمكان الهبوط");
+  } else if (e.code === "Space" && P.ground && !brScene) {
+    P.vy = 9.2; P.ground = false; P.slide = 0; Sound.jump();
+  }
   if (e.code === "KeyC" && P.ground && P.slide <= 0) { const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw); P.sdx = -sy; P.sdz = -cy; P.slide = .72; Sound.slide(); }
 });
 addEventListener("keyup", e => { keys[e.code] = false; });
@@ -2606,7 +2639,8 @@ function startBattleRoyaleScene(msg = {}) {
   SETTINGS.entryMode = "random";
   room = null; // Battle Royale is a separate server match, not a room match.
   enterMatch();
-  brScene = { phase:"bus", t:0, matchId:msg.matchId || "", startX:-72, startZ:-58, endX:72, endZ:58 };
+  brScene = { phase:"bus", t:0, landed:false, matchId:msg.matchId || "", startX:-72, startZ:-58, endX:72, endZ:58 };
+  document.body.classList.add("battleroyale");
   P.x = brScene.startX; P.z = brScene.startZ; P.y = height(P.x, P.z) + 38;
   P.vy = 0; P.ground = false; P.yaw = Math.atan2(brScene.endX-brScene.startX, brScene.endZ-brScene.startZ);
   P.hp = MAX_HP; P.shield = 0;
@@ -2623,9 +2657,11 @@ function updateBattleRoyalePhase(msg = {}) {
     brScene.phase = "bus";
     notify(msg.message || "أنت داخل الباص الطائر");
   } else if (["drop","jump","fall","parachute","هبوط","قفز"].includes(phase)) {
-    brScene.phase = "drop";
-    P.vy = -2;
-    notify(msg.message || "اقفز بالمظلة وابحث عن العتاد");
+    if (brScene.phase === "bus") {
+      brScene.phase = "drop";
+      P.vy = -2;
+      notify(msg.message || "اقفز بالمظلة وابحث عن العتاد");
+    }
   } else if (["active","playing","landed","started","بدأت","نشطة"].includes(phase)) {
     brScene.phase = "active";
     notify(msg.message || "ابدأ البحث عن الأسلحة والغنائم");
