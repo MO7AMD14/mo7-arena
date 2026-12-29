@@ -403,23 +403,22 @@ function attachMultiplayerHandlers() {
     } else if (msg.type === "mp_shoot" && msg.from !== myNetId) {
       tracers.push({ from:msg.fromPos, dir:msg.dir, len:msg.len || 40, at:0, color:msg.color || [1,.78,.3] });
     } else if (msg.type === "mp_hit" && msg.targetId === myNetId) {
-      if (state !== "playing") return;
-      let dmg = Number(msg.dmg) || 15;
+      if (state === "menu" || state === "over" || state === "dying") return;
+      P.hp = typeof msg.hp === "number" ? msg.hp : Math.max(0, P.hp - (Number(msg.dmg) || 15));
+      P.shield = typeof msg.shield === "number" ? msg.shield : P.shield;
+      P.hurt = .85;
+      P.shHurt = .6;
       Sound.hurt();
-      if (P.shield > 0) { const t = Math.min(P.shield, dmg); P.shield -= t; dmg -= t; P.shHurt = .8; }
-      if (dmg > 0) { P.hp = Math.max(0, P.hp - dmg); P.hurt = .85; }
-      if (P.hp <= 0) {
-        if (wsClient && wsClient.readyState === WebSocket.OPEN) {
-          wsClient.send(JSON.stringify({ type: "mp_ko", killerId: msg.from }));
-        }
-        hud();
-        end(true);
-      } else {
-        hud();
-      }
+      hud();
+      if (P.hp <= 0) end(true);
     } else if (msg.type === "mp_ko" && msg.killerId === myNetId) {
-      P.elims++; P.score += 100; SETTINGS.coins += 35; save(); updateCoinsUI(); Sound.kill();
-      const rp = remotePlayers.get(msg.from);
+      P.elims++;
+      P.score += 100;
+      SETTINGS.coins += 35;
+      save();
+      updateCoinsUI();
+      Sound.kill();
+      const rp = remotePlayers.get(msg.victimId || msg.from);
       if (rp) rp.flash = .25;
       notify("تم القضاء على لاعب أونلاين (+35 عملة)");
       hud();
