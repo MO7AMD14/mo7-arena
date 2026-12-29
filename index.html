@@ -847,8 +847,13 @@ function attachMultiplayerHandlers() {
     } else if (msg.type === "away") {
       const rp = remotePlayers.get(msg.id);
       if (rp) rp.dead = true;
-    } else if (msg.type === "state" && msg.id !== myNetId) {
-      const rp = remotePlayers.get(msg.id);
+    } else if (msg.type === "state" && msg.id != null && msg.id !== myNetId) {
+      let rp = remotePlayers.get(msg.id);
+      // BR matchmaking may deliver live states before a room-style player_joined event.
+      if (!rp && brScene) {
+        rp = netPlayer({ id:msg.id, name:msg.name || "لاعب", look:msg.look });
+        remotePlayers.set(msg.id, rp);
+      }
       if (rp) Object.assign(rp, { x:msg.x, y:msg.y, z:msg.z, yaw:msg.yaw, walk:msg.walk, hp:msg.hp, shield:msg.shield, lean:msg.lean || 0, dead:!(msg.hp > 0) });
     } else if (msg.type === "mp_shoot" && msg.from !== myNetId) {
       tracers.push({ from:msg.fromPos, dir:msg.dir, len:msg.len || 40, at:0, color:msg.color || [1,.78,.3] });
@@ -1159,20 +1164,24 @@ const grenadeMesh = make(b => {
   box(b,0,.245,0,.12,.035,.12,[.72,.58,.22]);
   box(b,0,0,.205,.055,.12,.025,[.82,.78,.56]);
 });
-// Battle Royale aircraft and parachute meshes (rendered by the existing WebGL scene).
+// Blue Battle Royale bus with side windows, front glass and a roof canopy.
 const brBusMesh = make(b => {
-  // Cargo aircraft body, wings, tail and dark cabin windows.
-  box(b, 0, 0, 0, 2.25, 1.05, 12.5, [.24,.31,.37]);
-  box(b, 0, .05, 1.0, 2.05, .82, 7.2, [.34,.42,.48]);
-  box(b, 0, .05, 0, 13.5, .18, 2.5, [.27,.35,.40]);
-  box(b, 0, .55, -5.25, 5.0, .16, 1.5, [.25,.32,.37]);
-  box(b, 0, 1.05, -5.35, .22, 1.35, 1.45, [.23,.30,.35]);
-  box(b, 0, .18, 5.55, 1.45, .55, 1.0, [.39,.47,.51]);
-  for (let z = -3.8; z <= 3.9; z += 1.25) {
-    box(b, -1.137, .18, z, .035, .38, .78, [.10,.20,.27]);
-    box(b, 1.137, .18, z, .035, .38, .78, [.10,.20,.27]);
+  box(b, 0, 0, 0, 4.5, 2.35, 12.8, [.025,.22,.58]);
+  box(b, 0, 1.08, 0, 4.58, .18, 12.9, [.045,.34,.76]);
+  box(b, 0, -.91, 0, 4.58, .22, 12.9, [.025,.12,.28]);
+  box(b, 0, .38, 6.43, 3.65, 1.05, .07, [.10,.32,.46]);
+  box(b, 0, .38, -6.43, 3.65, 1.05, .07, [.10,.32,.46]);
+  for (let z = -5.05; z <= 5.05; z += 1.65) {
+    box(b, -2.27, .38, z, .055, 1.05, 1.42, [.10,.32,.46]);
+    box(b, 2.27, .38, z, .055, 1.05, 1.42, [.10,.32,.46]);
   }
-  box(b, 0, -.58, 0, .18, .28, 1.1, [.16,.20,.23]);
+  // Raised blue roof and canopy awning.
+  box(b, 0, 1.30, 0, 4.85, .14, 13.12, [.02,.15,.42]);
+  box(b, 0, 1.40, 0, 4.98, .07, 13.22, [.08,.43,.82]);
+  for (const x of [-2.05, 2.05]) box(b, x, -.02, 0, .12, 1.82, 12.35, [.025,.13,.34]);
+  box(b, -1.42, -.37, 6.49, .62, .22, .08, [.95,.91,.68]);
+  box(b, 1.42, -.37, 6.49, .62, .22, .08, [.95,.91,.68]);
+  box(b, 0, -.94, 6.50, 4.25, .16, .14, [.10,.13,.18]);
 });
 const brParachuteMesh = make(b => {
   ball(b, 0, 0, 0, 3.0, .72, 2.25, 24, 12, [.92,.22,.12]);
@@ -1418,6 +1427,8 @@ const myLook = () => ({ shirt:COLORS[SETTINGS.colorIdx][1], pants:PANTS[SETTINGS
 const flameMesh = make(b => { box(b,0,0,0, .24,.04,.2, [1,.5,.1]); box(b,0,0,0, .04,.24,.2, [1,.6,.15]); box(b,0,0,-.08, .1,.1,.26, [1,.9,.4]); });
 
 const HALF = 115;
+let brWorldScale = 1;
+let worldHalf = HALF;
 const MAPS = {
   city:{ label:"أنقاض المدينة", desc:"باصات ومباني دورين واسعة وحوائط كثيرة", sky:[[.38,.36,.34],[.78,.74,.7]], fog:[.62,.6,.58], light:[.38,.84,.38], tex:"stone", wall:[.66,.5,.42], trees:55, hill:0 },
   forest:{ label:"غابة MO7", desc:"أشجار وعشب متحرك وبيوت خشب", sky:[[.36,.52,.42],[.86,.88,.78]], fog:[.74,.78,.7], light:[.42,.85,.32], tex:"forest", wall:[.58,.46,.34], trees:140, hill:.8 },
@@ -1435,13 +1446,16 @@ let map, solids = [], grid = new Map(), groundMesh, staticMesh, woodMesh, skyMes
 let lobbyCycleTimer = 0, lobbyCycleIndex = 0;
 
 function height(x, z) {
-  let h = (Math.sin(x*.03) * Math.cos(z*.03) * .7 + Math.sin(z*.038) * .35) * map.hill;
+  // World coordinates are scaled only in Battle Royale; terrain shape stays proportional.
+  const bx = x / brWorldScale, bz = z / brWorldScale;
+  let h = (Math.sin(bx*.03) * Math.cos(bz*.03) * .7 + Math.sin(bz*.038) * .35) * map.hill;
   for (const [cx, cz] of CLUSTERS) {
-    const d = Math.max(Math.abs(x-cx) - 16, Math.abs(z-cz) - 15);
+    const d = Math.max(Math.abs(bx-cx) - 16, Math.abs(bz-cz) - 15);
     if (d < 9) h *= clamp(d / 9, 0, 1);
   }
-  return h + Math.max(0, (Math.hypot(x, z) - 125) * .16);
+  return h + Math.max(0, (Math.hypot(bx, bz) - 125) * .16);
 }
+const worldHeight = (x, z) => height(x * brWorldScale, z * brWorldScale);
 const CELL = 12, cellKey = (i, j) => i * 1000 + j;
 function rebuildGrid() {
   grid = new Map();
@@ -1456,9 +1470,15 @@ function near(x, z, r, fn) {
   for (let i = Math.floor((x-r)/CELL); i <= Math.floor((x+r)/CELL); i++)
     for (let j = Math.floor((z-r)/CELL); j <= Math.floor((z+r)/CELL); j++) { const l = grid.get(cellKey(i, j)); if (l) l.forEach(fn); }
 }
-function block(b, x, y, z, sx, sy, sz, c) { box(b, x,y,z, sx,sy,sz, c); solid(x-sx/2, y-sy/2, z-sz/2, x+sx/2, y+sy/2, z+sz/2); }
+function block(b, x, y, z, sx, sy, sz, c) {
+  x *= brWorldScale; z *= brWorldScale; sx *= brWorldScale; sz *= brWorldScale;
+  box(b, x,y,z, sx,sy,sz, c);
+  solid(x-sx/2, y-sy/2, z-sz/2, x+sx/2, y+sy/2, z+sz/2);
+}
 
-function buildWorld(name) {
+function buildWorld(name, battleRoyale = false) {
+  brWorldScale = battleRoyale ? 1.45 : 1;
+  worldHalf = HALF * brWorldScale;
   map = MAPS[name] || MAPS.city; SETTINGS.map = name;
   [groundMesh, staticMesh, woodMesh, skyMesh].forEach(free);
   solids = []; grid = new Map(); chests = []; lootDrops = []; grassPatches = []; treeCanopies = [];
@@ -1468,14 +1488,14 @@ function buildWorld(name) {
   const busy = (x, z, m) => reserved.some(q => Math.abs(x-q[0]) < q[2]+m && Math.abs(z-q[1]) < q[3]+m);
   reserve(0, 14, 5, 5);
 
-  const addChest = (x, z, y) => chests.push({ x, z, y: y !== undefined ? y : height(x, z), opened:false, rot:rnd(0,3) });
+  const addChest = (x, z, y) => chests.push({ x:x*brWorldScale, z:z*brWorldScale, y: y !== undefined ? y : worldHeight(x, z), opened:false, rot:rnd(0,3) });
   const crate = (x, z, h, size = 1.5) => {
-    const y = height(x, z);
+    const y = worldHeight(x, z);
     block(wB, x, y+h/2, z, size, h, size, [1,.8,.5]);
-    box(wB, x, y+h-.08, z, size+.06, .16, size+.06, [.55,.38,.22]);
+    box(wB, x*brWorldScale, y+h-.08, z*brWorldScale, (size+.06)*brWorldScale, .16, (size+.06)*brWorldScale, [.55,.38,.22]);
   };
   const house = (cx, cz, color, twoStory = false) => {
-    const y = height(cx, cz), w = 14, d = 13, h = 4.6, t = .42, door = 4.4;
+    const y = worldHeight(cx, cz), w = 14, d = 13, h = 4.6, t = .42, door = 4.4;
     const sw = (w-door)/2, sd = (d-door)/2;
     for (const s of [-1,1]) {
       for (const k of [-1,1]) {
@@ -1510,7 +1530,8 @@ function buildWorld(name) {
   };
   CLUSTERS.forEach(([cx, cz]) => {
     reserve(cx, cz, 17, 16);
-    const isTwo = TWO_STORY.some(q => q[0] === cx && q[1] === cz);
+    const isTwo = TWO_STORY.some(q => q[0] === cx && q[1] === cz) ||
+      (battleRoyale && (Math.abs(cx*3 + cz*5) % 7) < 4);
     let placedTwo = false;
     for (const sx of [-1,1]) for (const sz of [-1,1]) {
       const x = cx+sx*7.2, z = cz+sz*6.6;
@@ -1519,12 +1540,12 @@ function buildWorld(name) {
       house(x, z, map.wall.map(v => v * (sx*sz > 0 ? 1 : .84)), makeTwo);
       crate(x+sx*7.2, z+sz*2.2, 2.4);
     }
-    addChest(cx, cz, height(cx, cz));
+    addChest(cx, cz, worldHeight(cx, cz));
   });
 
   const bus = (cx, cz, color) => {
     if (busy(cx, cz, 5.5)) return;
-    const y = height(cx, cz), L = 14.5, fl = y+.3, glass = [.14,.16,.2], seat = [.22,.28,.34];
+    const y = worldHeight(cx, cz), L = 14.5, fl = y+.3, glass = [.14,.16,.2], seat = [.22,.28,.34];
     block(sB, cx, y+.15, cz, 4.2, .3, L, [.22,.23,.25]);
     block(sB, cx, fl+2.95, cz, 4.2, .25, L, color);
     for (const i of [-1,1]) {
@@ -1552,7 +1573,7 @@ function buildWorld(name) {
 
   const flipped = (cx, cz, color) => {
     if (busy(cx, cz, 3.2)) return;
-    const y = height(cx, cz), tyre = [.1,.11,.13];
+    const y = worldHeight(cx, cz), tyre = [.1,.11,.13];
     block(sB, cx, y+.36, cz, 2.1, .72, 2.6, [.45,.48,.5]);
     block(sB, cx, y+1.17, cz, 2.5, .9, 5.2, color);
     for (const i of [-1,1]) for (const j of [-1,1]) box(sB, cx+i*1.1, y+1.95, cz+j*1.6, .45, .7, .84, tyre);
@@ -1562,7 +1583,7 @@ function buildWorld(name) {
 
   const wall = (x, z, sx, sz) => {
     if (busy(x, z, 2)) return;
-    const y = height(x, z), h = 3.2, alongX = sx > sz;
+    const y = worldHeight(x, z), h = 3.2, alongX = sx > sz;
     block(sB, x, y+h/2, z, sx, h+.6, sz, map.wall);
     reserve(x, z, sx/2+2, sz/2+2);
     if (alongX) crate(x, z+sz/2+.75, 1.4); else crate(x+sx/2+.75, z, 1.4);
@@ -1573,13 +1594,13 @@ function buildWorld(name) {
     [-86,-64,14,1],[86,-64,14,1],[-86,64,14,1],[86,64,14,1]
   ].forEach(w => wall(...w));
 
-  [[-92,-92],[92,-92],[-92,92],[92,92],[0,-96],[96,0],[-96,0],[0,96],[54,68],[-56,-74]].forEach(([x,z]) => addChest(x, z, height(x, z) + 1.2));
+  [[-92,-92],[92,-92],[-92,92],[92,92],[0,-96],[96,0],[-96,0],[0,96],[54,68],[-56,-74]].forEach(([x,z]) => addChest(x, z, worldHeight(x, z) + 1.2));
 
   const gCount = map.tex === "forest" ? 260 : 125;
   for (let i = 0; i < gCount; i++) {
     const x = r()*170-85, z = r()*170-85;
     if (busy(x, z, 1.5)) continue;
-    grassPatches.push({ x, y:height(x,z), z, p:r()*6.28, s:.65+r()*.45 });
+    grassPatches.push({ x:x*brWorldScale, y:worldHeight(x,z), z:z*brWorldScale, p:r()*6.28, s:.65+r()*.45 });
   }
 
   const leaf = [[.22,.52,.21],[.17,.42,.24],[.26,.55,.2]];
@@ -1587,13 +1608,13 @@ function buildWorld(name) {
   for (let i = 0, made = 0; i < treeTarget*5 && made < treeTarget*1.4; i++) {
     const x = r()*210-105, z = r()*210-105; if (busy(x, z, 2.2)) continue;
     made++;
-    const y = height(x, z), s = .8+r()*.5, palm = map.tex === "desert";
+    const y = worldHeight(x, z), s = .8+r()*.5, palm = map.tex === "desert";
     block(sB, x, y+2.4*s, z, .65*s, 4.8*s, .65*s, palm ? [.55,.4,.22] : [.42,.28,.17]);
-    treeCanopies.push({x,y,z,s,p:r()*6.28,palm});
+    treeCanopies.push({x:x*brWorldScale,y,z:z*brWorldScale,s,p:r()*6.28,palm});
   }
   staticMesh = mesh(sB); woodMesh = mesh(wB); rebuildGrid(); buildNav();
   groundMesh = make(b => {
-    const n = 72, size = 340, st = size/n;
+    const n = battleRoyale ? 88 : 72, size = 340 * brWorldScale, st = size/n;
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
       const x = -size/2+i*st, z = -size/2+j*st, P = (a, c) => [a, height(a, c), c], u = p => [p[0]*.11, p[2]*.11];
       const a = P(x,z), bb = P(x,z+st), c = P(x+st,z+st), d = P(x+st,z);
@@ -1602,7 +1623,7 @@ function buildWorld(name) {
     }
   });
   skyMesh = make(b => {
-    const R = 210;
+    const R = 210 * brWorldScale;
     for (let k = 0; k < 10; k++) {
       const col = map.sky[0].map((v, i) => v+(map.sky[1][i]-v)*(k/9));
       for (let s = 0; s < 22; s++) {
@@ -1630,7 +1651,7 @@ function push(e, rad, tall) {
     const o = [e.x-s.x0+rad, s.x1-e.x+rad, e.z-s.z0+rad, s.z1-e.z+rad], m = Math.min(...o), i = o.indexOf(m);
     if (i === 0) e.x -= m; else if (i === 1) e.x += m; else if (i === 2) e.z -= m; else e.z += m;
   });
-  e.x = clamp(e.x, -HALF, HALF); e.z = clamp(e.z, -HALF, HALF);
+  e.x = clamp(e.x, -worldHalf, worldHalf); e.z = clamp(e.z, -worldHalf, worldHalf);
 }
 function move(e, dx, dz, rad, tall) {
   const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / .2));
@@ -1773,7 +1794,7 @@ function killFoe(e) {
 function reset() {
   if (deathTimer) { clearTimeout(deathTimer); deathTimer = null; }
   $("deathOverlay").classList.remove("show");
-  buildWorld(room ? room.map : SETTINGS.map); rules = DIFF[SETTINGS.diff] || DIFF.medium;
+  buildWorld(room ? room.map : SETTINGS.map, !!brScene); rules = DIFF[SETTINGS.diff] || DIFF.medium;
   const L = baseSlots();
   corpses = []; navT = 0; netSyncT = 0; setWeather(SETTINGS.weather, true);
   Object.assign(P, { x:0, z:14, y:height(0,14), yaw:0, pitch:0, vy:0, ground:true, hp:MAX_HP, shield:50, score:0, elims:0, slot:0, grenades:SETTINGS.grenadeOwned ? 3 : 0,
@@ -2251,6 +2272,10 @@ function render() {
     const dist = 3.2 + Math.min(5.5, deathT*1.8), h = Math.max(1.4, 2.6 - deathT*.08);
     cam = [tx + Math.cos(orbit)*dist, ty + h, tz + Math.sin(orbit)*dist];
     M4.lookAt(view, cam, [tx, ty + 1.1, tz], [0,1,0]);
+  } else if (inGame && brScene && brScene.phase === "bus") {
+    const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw);
+    cam = [P.x - fx*27, P.y + 15, P.z - fz*27];
+    M4.lookAt(view, cam, [P.x, P.y + 1.0, P.z], [0,1,0]);
   } else if (inGame) {
     const jx = (Math.random()-.5)*shake, jy = (Math.random()-.5)*shake;
     const lo = leanOff(); cam = [P.x+lo[0] + jx, P.y+eyeH()-dip + jy - Math.abs(P.lean)*.08, P.z+lo[1]];
@@ -2275,11 +2300,9 @@ function render() {
       draw(crown,M4.trs(M,tr.x,tr.y+(tr.palm?4.8:3.3)*tr.s,tr.z,0,tr.p,sway,tr.s,tr.s,tr.s));
     }
   }
-  // Draw the BR aircraft around the first-person player during the flight phase.
+  // Render the blue bus around the player during the third-person flight sequence.
   if (inGame && brScene && brScene.phase === "bus") {
-    const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw);
-    const bx = P.x + fx * 9, bz = P.z + fz * 9;
-    draw(brBusMesh, M4.trs(M, bx, P.y + 1.1, bz, 0, P.yaw, 0, 1, 1, 1));
+    draw(brBusMesh, M4.trs(M, P.x, P.y, P.z, 0, P.yaw, 0, 1.15, 1.15, 1.15));
   }
   // A visible canopy and suspension lines follow the player during descent.
   if (inGame && brScene && brScene.phase === "drop") {
@@ -2594,8 +2617,22 @@ function startBattleRoyaleScene(msg = {}) {
   selectedMap = SETTINGS.map;
   SETTINGS.entryMode = "random";
   room = null; // Battle Royale is a separate server match, not a room match.
-  enterMatch();
+  if (msg.playerId != null) myNetId = msg.playerId;
+  else if (msg.selfId != null) myNetId = msg.selfId;
+  remotePlayers.clear();
+  if (Array.isArray(msg.players)) {
+    msg.players.forEach(p => {
+      if (!p || p.id == null) return;
+      if (p.isSelf || String(p.id) === String(myNetId)) { if (myNetId == null) myNetId = p.id; return; }
+      const rp = netPlayer(p);
+      Object.assign(rp, { x:Number(p.x)||0, y:Number(p.y)||0, z:Number(p.z)||0, yaw:Number(p.yaw)||0, hp:p.hp == null ? MAX_HP : p.hp, shield:p.shield || 0, dead:p.hp === 0 });
+      remotePlayers.set(p.id, rp);
+    });
+  }
   brScene = { phase:"bus", t:0, matchId:msg.matchId || "", startX:-72, startZ:-58, endX:72, endZ:58 };
+  enterMatch();
+  brScene.startX = -72 * brWorldScale; brScene.startZ = -58 * brWorldScale;
+  brScene.endX = 72 * brWorldScale; brScene.endZ = 58 * brWorldScale;
   P.x = brScene.startX; P.z = brScene.startZ; P.y = height(P.x, P.z) + 38;
   P.vy = 0; P.ground = false; P.yaw = Math.atan2(brScene.endX-brScene.startX, brScene.endZ-brScene.startZ);
   P.hp = MAX_HP; P.shield = 0;
@@ -2694,6 +2731,7 @@ async function startWithMap(chosenMap) {
 }
 function menu() {
   brScene = null;
+  if (brWorldScale !== 1) buildWorld(SETTINGS.map, false);
   spectateTargetId = null;
   if (deathTimer) { clearTimeout(deathTimer); deathTimer = null; }
   $("deathOverlay").classList.remove("show");
