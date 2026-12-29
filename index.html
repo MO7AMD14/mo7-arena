@@ -403,24 +403,33 @@ function attachMultiplayerHandlers() {
     } else if (msg.type === "mp_shoot" && msg.from !== myNetId) {
       tracers.push({ from:msg.fromPos, dir:msg.dir, len:msg.len || 40, at:0, color:msg.color || [1,.78,.3] });
     } else if (msg.type === "mp_hit" && msg.targetId === myNetId) {
-      if (state === "menu" || state === "over" || state === "dying") return;
-      P.hp = typeof msg.hp === "number" ? msg.hp : Math.max(0, P.hp - (Number(msg.dmg) || 15));
-      P.shield = typeof msg.shield === "number" ? msg.shield : P.shield;
-      P.hurt = .85;
-      P.shHurt = .6;
+      if (state !== "playing") return;
+      let dmg = Number(msg.dmg) || 15;
       Sound.hurt();
-      hud();
-      if (P.hp <= 0) end(true);
-    } else if (msg.type === "mp_ko" && msg.killerId === myNetId) {
-      P.elims++;
-      P.score += 100;
-      SETTINGS.coins += 35;
-      save();
-      updateCoinsUI();
-      Sound.kill();
-      const rp = remotePlayers.get(msg.victimId || msg.from);
-      if (rp) rp.flash = .25;
-      notify("تم القضاء على لاعب أونلاين (+35 عملة)");
+      if (P.shield > 0) { const t = Math.min(P.shield, dmg); P.shield -= t; dmg -= t; P.shHurt = .8; }
+      if (dmg > 0) { P.hp = Math.max(0, P.hp - dmg); P.hurt = .85; }
+      if (P.hp <= 0) {
+        if (wsClient && wsClient.readyState === WebSocket.OPEN) {
+          wsClient.send(JSON.stringify({ type: "mp_ko", killerId: msg.from, victimId: myNetId }));
+        }
+        hud();
+        end(true);
+      } else {
+        hud();
+      }
+    } else if (msg.type === "mp_ko") {
+      const victimId = msg.victimId || msg.from;
+      const rp = remotePlayers.get(victimId);
+      if (rp) {
+        rp.flash = .25;
+        const dx = rp.x - P.x, dz = rp.z - P.z, dl = Math.hypot(dx, dz) || 1;
+        corpses.push({ x:rp.x, y:rp.y, z:rp.z, yaw:rp.yaw, look:rp.look || myLook(), t:0, vx:(dx/dl)*5.5, vz:(dz/dl)*5.5, vy:3.8, spin:rnd(-1,1)*1.4 });
+        burst(rp.x, rp.y+1.1, rp.z, [1,.75,.3], 16, 6.5, .45, .07);
+      }
+      if (msg.killerId === myNetId) {
+        P.elims++; P.score += 100; SETTINGS.coins += 35; save(); updateCoinsUI(); Sound.kill();
+        notify("تم القضاء على لاعب أونلاين (+35 عملة)");
+      }
       hud();
     }
   };
@@ -1398,7 +1407,8 @@ function update(dt) {
     }
   }
   if (P.swapAnim > 0) { P.swapAnim = Math.max(0, P.swapAnim - dt*3.4); if (P.swapAnim === 0) P.swapPrev = null; }
-  const targetLean = (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0);
+  // تم عكس اتجاه ميلان الرأس Q يسار / E يمين
+  const targetLean = (keys.KeyQ ? 1 : 0) - (keys.KeyE ? 1 : 0);
   P.lean += (targetLean - P.lean) * Math.min(1, dt*13);
   P.recoil = Math.max(0, P.recoil-dt*.55);
   P.hurt = Math.max(0, P.hurt-dt*2.4); P.shHurt = Math.max(0, P.shHurt-dt*2.6);
@@ -1699,6 +1709,16 @@ function enterMatch() {
   if (document.activeElement) document.activeElement.blur(); lock();
 }
 
+function rematch() {
+  if (SETTINGS.entryMode !== "bots" && wsClient && wsClient.readyState === WebSocket.OPEN && myNetId) {
+    Sound.init();
+    enterMatch();
+    notify("إعادة المباراة في نفس الغرفة");
+  } else {
+    start();
+  }
+}
+
 async function start() {
   if (isStartingMatch) return;
   Sound.init(); setRoomErr("");
@@ -1715,7 +1735,6 @@ async function start() {
     if (code.length < 4) { setRoomErr("اكتب رمز غرفة صحيح (4 أو 5 أرقام)."); return; }
     isStartingMatch = true;
     try {
-      await sendLobbyCommand({ type: "check_room", code });
       await sendLobbyCommand({ type: "join", mode: "join", code, name: SETTINGS.playerName, look });
       SETTINGS.roomCode = code; save(); syncEntryUI(); enterMatch();
     } catch (e) {
@@ -1751,8 +1770,17 @@ async function start() {
   }
 }
 
-function menu() { if (deathTimer) { clearTimeout(deathTimer); deathTimer = null; } $("deathOverlay").classList.remove("show"); state = "menu"; $("hud").style.display = "none"; $("touch").style.display = "none"; $("damageFlash").style.opacity = 0; $("shieldFlash").style.opacity = 0; zoom(false); $("pauseOverlay").classList.add("hidden"); $("overOverlay").classList.add("hidden"); $("startOverlay").classList.remove("hidden"); }
-$("playBtn").onclick = $("againBtn").onclick = $("restartBtn").onclick = start;
+function menu() {
+  if (deathTimer) { clearTimeout(deathTimer); deathTimer = null; }
+  $("deathOverlay").classList.remove("show");
+  if (wsClient && wsClient.readyState === WebSocket.OPEN) {
+    try { wsClient.close(); } catch (e) {}
+  }
+  wsClient = null; myNetId = null; remotePlayers.clear();
+  state = "menu"; $("hud").style.display = "none"; $("touch").style.display = "none"; $("damageFlash").style.opacity = 0; $("shieldFlash").style.opacity = 0; zoom(false); $("pauseOverlay").classList.add("hidden"); $("overOverlay").classList.add("hidden"); $("startOverlay").classList.remove("hidden");
+}
+$("playBtn").onclick = start;
+$("againBtn").onclick = $("restartBtn").onclick = rematch;
 $("resumeBtn").onclick = resume; $("menuBtn1").onclick = $("menuBtn2").onclick = menu;
 $("pickNextBtn").onclick = () => { menu(); document.querySelector('.nav[data-tab="loadout"]').click(); };
 $("modeRandom").onclick = () => { SETTINGS.entryMode = "random"; setRoomErr(""); save(); syncEntryUI(); };
