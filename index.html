@@ -1159,6 +1159,25 @@ const grenadeMesh = make(b => {
   box(b,0,.245,0,.12,.035,.12,[.72,.58,.22]);
   box(b,0,0,.205,.055,.12,.025,[.82,.78,.56]);
 });
+// Battle Royale aircraft and parachute meshes (rendered by the existing WebGL scene).
+const brBusMesh = make(b => {
+  // Cargo aircraft body, wings, tail and dark cabin windows.
+  box(b, 0, 0, 0, 2.25, 1.05, 12.5, [.24,.31,.37]);
+  box(b, 0, .05, 1.0, 2.05, .82, 7.2, [.34,.42,.48]);
+  box(b, 0, .05, 0, 13.5, .18, 2.5, [.27,.35,.40]);
+  box(b, 0, .55, -5.25, 5.0, .16, 1.5, [.25,.32,.37]);
+  box(b, 0, 1.05, -5.35, .22, 1.35, 1.45, [.23,.30,.35]);
+  box(b, 0, .18, 5.55, 1.45, .55, 1.0, [.39,.47,.51]);
+  for (let z = -3.8; z <= 3.9; z += 1.25) {
+    box(b, -1.137, .18, z, .035, .38, .78, [.10,.20,.27]);
+    box(b, 1.137, .18, z, .035, .38, .78, [.10,.20,.27]);
+  }
+  box(b, 0, -.58, 0, .18, .28, 1.1, [.16,.20,.23]);
+});
+const brParachuteMesh = make(b => {
+  ball(b, 0, 0, 0, 3.0, .72, 2.25, 24, 12, [.92,.22,.12]);
+  box(b, 0, -.38, 0, 5.4, .08, .08, [.96,.77,.48]);
+});
 const lobbyDais = make(b => {
   cyl(b,0,.08,0,2.15,2.15,.16,48,[.10,.17,.22]);
   cyl(b,0,.18,0,1.88,1.88,.08,48,[.22,.34,.39]);
@@ -2254,6 +2273,22 @@ function render() {
       const sway = Math.sin(clock*.72+tr.p)*.035;
       const crown = tr.palm ? palmCrownMesh : pineCrownMesh;
       draw(crown,M4.trs(M,tr.x,tr.y+(tr.palm?4.8:3.3)*tr.s,tr.z,0,tr.p,sway,tr.s,tr.s,tr.s));
+    }
+  }
+  // Draw the BR aircraft around the first-person player during the flight phase.
+  if (inGame && brScene && brScene.phase === "bus") {
+    const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw);
+    const bx = P.x + fx * 9, bz = P.z + fz * 9;
+    draw(brBusMesh, M4.trs(M, bx, P.y + 1.1, bz, 0, P.yaw, 0, 1, 1, 1));
+  }
+  // A visible canopy and suspension lines follow the player during descent.
+  if (inGame && brScene && brScene.phase === "drop") {
+    const cx = P.x - Math.sin(P.yaw) * 1.0;
+    const cz = P.z - Math.cos(P.yaw) * 1.0;
+    draw(brParachuteMesh, M4.trs(M, cx, P.y + 5.2, cz, 0, P.yaw, 0, 1, 1, 1), [1,1,1], false, .96);
+    for (const side of [-1,1]) {
+      draw(cube, M4.trs(M, cx + side*1.55, P.y + 2.7, cz, .12, 0, side*.28, .025, 2.9, .025), [.82,.78,.68], true, .9);
+      draw(cube, M4.trs(M, cx + side*.72, P.y + 2.7, cz + side*.95, .12, 0, side*.16, .025, 2.9, .025), [.82,.78,.68], true, .9);
     }
   }
   if (state === "lobby3D") {
