@@ -413,6 +413,16 @@ body.showroom-page #lobbyOverlay #drawer-shop{padding-right:55vw!important}
   body.showroom-page #lobbyOverlay #drawer-locker,
   body.showroom-page #lobbyOverlay #drawer-shop{padding-right:12px!important}
 }
+
+/* MO7 mode selector: opened only from the Change Mode button */
+#playHub{position:fixed;inset:0;z-index:38;display:none;align-items:center;justify-content:center;padding:22px;background:radial-gradient(ellipse at 50% 15%,rgba(28,104,145,.42),transparent 48%),linear-gradient(145deg,rgba(3,8,19,.96),rgba(9,17,34,.97));backdrop-filter:blur(14px)}
+#playHub.show{display:flex}.playHubInner{width:min(760px,96vw);text-align:center}.playHubKicker{color:#79d9ed;font-weight:900;letter-spacing:.2em;font-size:.72rem}.playHubTitle{font-size:clamp(2rem,6vw,4rem);font-weight:1000;margin:10px 0 6px;color:#fff;direction:ltr}.playHubTitle span{color:#f7c95f}.playHubSub{color:#a9bdcf;margin-bottom:22px}.playHubCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.playHubCard{min-height:190px;border:1px solid rgba(255,255,255,.18);border-radius:20px;padding:22px;text-align:right;color:#fff;font-family:inherit;cursor:pointer;position:relative;overflow:hidden;transition:.2s;box-shadow:0 18px 55px #0008}.playHubCard:hover{transform:translateY(-4px);border-color:#ffe08a}.playHubCard.br{background:linear-gradient(135deg,#123b50,#102039 58%,#422b19)}.playHubCard.rooms{background:linear-gradient(135deg,#28314a,#101b30 58%,#17404a)}.playHubCard .emoji{font-size:2.5rem}.playHubCard strong{display:block;font-size:1.4rem;margin:8px 0}.playHubCard small{display:block;color:#c7d5e2;font-size:.85rem;line-height:1.7}.playHubCard em{display:inline-block;margin-top:14px;color:#ffe08a;font-style:normal;font-weight:900}.playHubClose{margin-top:18px;border:1px solid #7890a4;background:#101b2b;color:#dce8f0;padding:10px 24px;border-radius:10px;font-weight:800;cursor:pointer}
+#lobbyModeBtn{margin-top:8px;width:100%;padding:9px 14px;border-radius:10px;border:1px solid rgba(125,211,252,.5);background:rgba(12,35,53,.88);color:#d9f4ff;font-family:inherit;font-weight:900;cursor:pointer}
+#brQueuePanel{position:fixed;z-index:44;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,92vw);display:none;padding:22px;border:1px solid rgba(250,204,21,.5);border-radius:18px;background:rgba(5,13,26,.96);box-shadow:0 20px 70px #000b;text-align:center;color:#fff}
+#brQueuePanel.show{display:block}#brQueuePanel strong{display:block;color:#ffe08a;font-size:1.2rem;margin-bottom:8px}#brQueueText{color:#d7e4ef;line-height:1.7;margin:8px 0 16px}#brQueueCancel{border:0;border-radius:9px;padding:9px 20px;background:#b91c1c;color:white;font-weight:900;cursor:pointer}
+@media(max-width:650px){.playHubCards{grid-template-columns:1fr}.playHubCard{min-height:150px;padding:16px}.playHubCard .emoji{font-size:2rem}}
+.brTag{display:inline-block;padding:4px 9px;border-radius:99px;background:#6d3d13;color:#ffe5a1;font-size:.68rem;font-weight:900;margin-inline-start:7px}
+
 </style>
 </head>
 <body>
@@ -430,7 +440,7 @@ body.showroom-page #lobbyOverlay #drawer-shop{padding-right:55vw!important}
     <div class="splashEyebrow">TACTICAL MULTIVERSE • SEASON 01</div>
     <div class="splashTitle">MO7 <span>ARENA</span></div>
     <div class="splashRule"></div>
-    <p>اختر ساحة المعركة، جهّز عتادك، والعب مع أصحابك</p>
+    <p>اختر باتل رويال أو ادخل غرفتك الخاصة والعب مع أصحابك</p>
     <div class="splashPills"><span>6 خرائط</span><span>غرف أونلاين</span><span>تخصيص كامل</span></div>
   </div>
   <button id="splashStartBtn" type="button">ابدأ اللعبة <span aria-hidden="true">↗</span></button>
@@ -505,7 +515,7 @@ body.showroom-page #lobbyOverlay #drawer-shop{padding-right:55vw!important}
           <div class="label" style="margin-top:8px">لون البشرة</div><div class="chips" id="skins"></div>
           <div class="label" style="margin-top:8px">غطاء الرأس</div><div class="chips" id="accs"></div>
           <div class="label" style="margin-top:8px">الدرع</div><div class="chips" id="outfits"></div>
-          <div class="label" style="margin-top:8px">شنطة الظهر</div><div class="chips" id="packs"></div>
+          <div class="label" style="margin-top:8px">شنطة الظهر</div><div class="chips" id="packs"></div><div class="label" style="margin-top:8px">🪂 مظلة الهبوط</div><div class="chips" id="parachutes"></div>
           <button class="secondary" id="randomBtn" type="button">🎲 شكل عشوائي</button>
         </div>
       </div>
@@ -517,7 +527,7 @@ body.showroom-page #lobbyOverlay #drawer-shop{padding-right:55vw!important}
         <h2>🛒 المتجر والعتاد (ITEM SHOP)</h2>
         
       </div>
-      <div class="catTitle"><span>1️⃣ البنادق والـ DMR والـ SMG والـ Sniper والـ LMG</span><button class="chip" id="unequipAllBtn" type="button">إلغاء استخدام الكل</button></div>
+      <div style="border:1px solid rgba(248,190,75,.45);background:rgba(120,70,12,.18);padding:10px 13px;border-radius:12px;color:#ffe3a3;font-weight:800;font-size:.82rem;line-height:1.7">⚠️ الأسلحة المشتراة من المتجر مخصصة للغرف العامة والخاصة فقط، ولا تدخل معك في باتل رويال. عتاد الباتل رويال يتم جمعه من الخريطة.</div><div class="catTitle"><span>1️⃣ البنادق والـ DMR والـ SMG والـ Sniper والـ LMG</span><button class="chip" id="unequipAllBtn" type="button">إلغاء استخدام الكل</button></div>
       <div class="loadout" id="pickAR"></div>
       <div class="catTitle"><span>2️⃣ قائمة الشوتجن (Shotguns)</span></div>
       <div class="loadout" id="pickSG"></div>
@@ -546,6 +556,11 @@ body.showroom-page #lobbyOverlay #drawer-shop{padding-right:55vw!important}
         <strong id="roomCodePreviewValue">----</strong>
         <small id="roomCodePreviewMode">اختر نوع الغرفة لعرض الرمز</small>
       </aside>
+      <div style="margin:4px 0 12px;padding:12px;border:1px solid rgba(56,189,248,.35);border-radius:13px;background:linear-gradient(120deg,rgba(10,70,91,.35),rgba(24,31,55,.55))">
+        <div style="font-weight:900;color:#ffe08a;margin-bottom:5px">🪂 BATTLE ROYALE</div>
+        <div style="font-size:.78rem;color:#d3e4ef;line-height:1.6;margin-bottom:9px">اختيار باتل رويال يجهّز النمط فقط. ارجع إلى اللوبي واضغط PLAY لدخول طابور المباراة.</div>
+        <button class="chip" id="roomsChooseBR" type="button">اختيار باتل رويال والعودة إلى اللوبي</button>
+      </div>
       <div class="roomModes">
         <button class="pick active" id="modeRandom" type="button"><b>🌐 دخول عشوائي</b><small>غرفة عامة بدون بوتات</small></button>
         <button class="pick" id="modeCreate" type="button"><b>➕ إنشاء غرفة</b><small>كود 4 أو 5 أرقام</small></button>
@@ -571,6 +586,7 @@ body.showroom-page #lobbyOverlay #drawer-shop{padding-right:55vw!important}
       </div>
       <div class="roomErr" id="roomErr"></div>
       <button id="leaveBtn2" type="button">🚪 الخروج من الغرفة</button>
+      <button class="secondary" id="roomsBackToLobby" type="button" style="margin-top:8px">↩ العودة إلى اللوبي</button>
     </div>
 
     <!-- SETTINGS Drawer -->
@@ -619,6 +635,7 @@ body.showroom-page #lobbyOverlay #drawer-shop{padding-right:55vw!important}
       <div style="font-size:1.12rem;font-weight:900;color:#fde047" id="lobbyEntryTitle">دخول عشوائي</div>
       <div style="font-size:.78rem;color:#cbd5e1;margin-top:2px" id="lobbyRoomState">اختر نوع اللعب من صفحة ROOMS</div>
       <button id="lobbyStartBtn" type="button">PLAY</button>
+      <button id="lobbyModeBtn" type="button">تغيير النمط • <span id="currentModeLabel">ROOM MATCH</span></button>
     </div>
 
     <div class="fnRightMeta">
@@ -629,6 +646,9 @@ body.showroom-page #lobbyOverlay #drawer-shop{padding-right:55vw!important}
 </div>
 
 <!-- Map Picker Modal (Shown only when pressing PLAY) -->
+<div id="playHub" aria-hidden="true"><div class="playHubInner"><div class="playHubKicker">MO7 ARENA • MODE SELECT</div><div class="playHubTitle">CHANGE <span>MODE</span></div><div class="playHubSub">اختار نمط اللعب. اختيار النمط يرجعك إلى اللوبي، وبدء المباراة يتم من PLAY.</div><div class="playHubCards"><button class="playHubCard rooms" id="hubRooms" type="button"><span class="emoji">🌐</span><strong>ROOM MATCHES</strong><small>الغرف العامة والخاصة والانضمام بكود أو اللعب ضد الكمبيوتر.</small><em>اختيار الرومات ←</em></button><button class="playHubCard br" id="hubBattleRoyale" type="button"><span class="emoji">🪂</span><strong>BATTLE ROYALE</strong><small>اختيار نمط باتل رويال وتجهيز طابور اللاعبين. اضغط PLAY من اللوبي لبدء البحث.</small><em>اختيار باتل رويال ←</em></button></div><button class="playHubClose" id="closePlayHub" type="button">إلغاء</button></div></div>
+<div id="brQueuePanel" aria-live="polite"><strong>🪂 BATTLE ROYALE</strong><div id="brQueueText">جاري الاتصال...</div><button id="brQueueCancel" type="button">إلغاء البحث</button></div>
+
 <div id="mapPickerModal" class="overlay hidden">
   <div class="panel">
     <h2 style="margin-bottom:6px">اختر الخريطة</h2>
@@ -699,9 +719,10 @@ const SETTINGS = Object.assign({
   mode:"swap", map:"city", diff:"medium", weather:"clear",
   pants:0, skin:1, pack:true, best:{}, minutes:2, foes:0, radarOn:true,
   bright:1.15, chColor:"#ffffff", chSize:1, hands:true, showFps:false, touchSens:1, touchMode:"auto", invert:false,
-  entryMode:"random", roomCode:""
+  entryMode:"random", playMode:"rooms", roomCode:"", xp:0, level:1, killStreak:0, bestStreak:0, parachute:"classic"
 }, (() => { try { return JSON.parse(localStorage.getItem("mo7_settings_v10") || "{}"); } catch (e) { return {}; } })());
 const save = () => { try { localStorage.setItem("mo7_settings_v10", JSON.stringify(SETTINGS)); } catch (e) {} };
+SETTINGS.playMode = SETTINGS.playMode === "battleRoyale" ? "battleRoyale" : "rooms";
 SETTINGS.equipped = Object.assign({ ar:null, sg:null, heal:null, shield:null, grenade:null }, SETTINGS.equipped || {});
 SETTINGS.grenadeOwned = !!SETTINGS.grenadeOwned;
 SETTINGS.mo7CodeUnlocked = !!SETTINGS.mo7CodeUnlocked;
@@ -722,10 +743,12 @@ function renderRoomBar() {
   $("roomBar").classList.toggle("show", inRoom());
   $("nameChipText").textContent = SETTINGS.playerName;
   $("lobbyPlayerName").textContent = SETTINGS.playerName;
-  $("lobbyLevelVal").textContent = Math.max(1, Math.floor((SETTINGS.coins || 0) / 250) + 1);
+  $("lobbyLevelVal").textContent = Math.max(1, Number(SETTINGS.level)||1);
+  if ($("currentModeLabel")) $("currentModeLabel").textContent = SETTINGS.playMode === "battleRoyale" ? "BATTLE ROYALE" : "ROOM MATCH";
+  $("lobbyEntryTitle").textContent = SETTINGS.playMode === "battleRoyale" ? "🪂 BATTLE ROYALE" : (SETTINGS.entryMode === "bots" ? "ضد الكمبيوتر" : "دخول الغرف");
   $("againBtn").textContent = inRoom() ? "إعادة المباراة" : "العب مرة أخرى";
   if (!room) {
-    $("lobbyPlayersList").textContent = SETTINGS.entryMode === "bots" ? "Solo vs Bots" : "Solo Lobby";
+    $("lobbyPlayersList").textContent = SETTINGS.entryMode === "bots" ? "Solo vs Bots" : ("LVL " + (SETTINGS.level||1) + " • XP " + (SETTINGS.xp||0));
     $("lobbyRoomState").textContent = SETTINGS.entryMode === "bots" ? "ضد الكمبيوتر (" + DIFF[SETTINGS.diff].label + ")" : "جاهز للدخول";
     return;
   }
@@ -776,7 +799,37 @@ function attachMultiplayerHandlers() {
     let msg;
     try { msg = JSON.parse(ev.data); } catch { return; }
     if (pendingVerify && pendingVerify.onMessage) pendingVerify.onMessage(msg);
-    if (msg.type === "joined") {
+    if (msg.type === "br_queue_joined") {
+      brQueueActive = true;
+      $("brQueuePanel").classList.add("show");
+      setBRQueueText("أنت في طابور باتل رويال. جاري تجميع اللاعبين...");
+      return;
+    } else if (msg.type === "br_queue") {
+      brQueueActive = true;
+      $("brQueuePanel").classList.add("show");
+      setBRQueueText("اللاعبون المنتظرون: " + (msg.players || 0) + " / " + (msg.maxPlayers || 12) + " • " + (msg.countdown > 0 ? "بدء البحث خلال " + msg.countdown + " ثانية" : "في انتظار لاعبين"));
+      return;
+    } else if (msg.type === "br_match_found") {
+      brQueueActive = false;
+      $("brQueuePanel").classList.add("show");
+      setBRQueueText("تم تجميع المباراة " + (msg.matchId || "") + "! السيرفر بدأ مرحلة الباص. واجهة مشهد الباص والهبوط ستُربط في خطوة تطوير المشهد التالية.");
+      notify("تم العثور على مباراة باتل رويال!");
+      return;
+    } else if (msg.type === "br_phase") {
+      setBRQueueText(msg.message || "تحديث مرحلة باتل رويال");
+      notify(msg.message || "تحديث باتل رويال");
+      return;
+    } else if (msg.type === "br_error") {
+      brQueueActive = false;
+      $("brQueuePanel").classList.add("show");
+      setBRQueueText(msg.message || "حدث خطأ في باتل رويال");
+      return;
+    } else if (msg.type === "br_match_end") {
+      brQueueActive = false;
+      $("brQueuePanel").classList.add("show");
+      setBRQueueText(msg.won ? "مبروك! أنت الفائز • XP: " + (msg.xp || 0) : "انتهت المباراة • القتلات: " + (msg.kills || 0) + " • XP: " + (msg.xp || 0));
+      return;
+    } else if (msg.type === "joined") {
       myNetId = msg.id;
       remotePlayers.clear();
       (msg.players || []).forEach(p => remotePlayers.set(p.id, netPlayer(p)));
@@ -811,7 +864,7 @@ function attachMultiplayerHandlers() {
         }
         hud();
         $("pauseOverlay").classList.add("hidden"); $("nameModal").classList.add("hidden");
-        end(true);
+        end(true, msg.from);
       } else { hud(); sendState(); }
     } else if (msg.type === "mp_ko") {
       const victimId = msg.victimId || msg.from;
@@ -823,7 +876,7 @@ function attachMultiplayerHandlers() {
         burst(rp.x, rp.y+1.1, rp.z, [1,.75,.3], 16, 6.5, .45, .07);
       }
       if (msg.killerId === myNetId) {
-        P.elims++; P.score += 100; SETTINGS.coins += 35; save(); updateCoinsUI(); Sound.kill();
+        P.elims++; P.score += 100; SETTINGS.coins += 35; awardProgress(); updateCoinsUI(); Sound.kill();
         notify("تم القضاء على لاعب أونلاين (+35 عملة)");
       }
       hud();
@@ -831,9 +884,16 @@ function attachMultiplayerHandlers() {
   };
   const ws = wsClient;
   ws.onclose = () => {
-    if (ws !== wsClient || !room) return;
-    leaveRoom();
-    setRoomErr("انقطع الاتصال بالسيرفر وخرجت من الغرفة.");
+    if (ws !== wsClient) return;
+    if (brQueueActive) {
+      brQueueActive = false;
+      $("brQueuePanel").classList.add("show");
+      setBRQueueText("انقطع الاتصال بسيرفر باتل رويال. ارجع وحاول مرة أخرى.");
+    }
+    if (room) {
+      leaveRoom();
+      setRoomErr("انقطع الاتصال بالسيرفر وخرجت من الغرفة.");
+    }
   };
 }
 
@@ -901,7 +961,9 @@ const AR_LIST = [
   { id:"viper_smg", cat:"ar", price:310, name:"Viper SMG", desc:"رشاش خفيف سريع بهوية وتصميم مستقل", sound:"smg", mag:40, reserve:200, rate:.061, reload:1.25, dmg:17, pellets:1, spread:.021, range:105, kick:.028, muzzle:-.7, color:[.35,1,.82], auto:true, model:"smg_compact" },
   { id:"dmr7", cat:"ar", price:390, name:"DMR-7 ماركسمان", desc:"بندقية نصف آلية متوازنة للمدى المتوسط", sound:"falcon", mag:18, reserve:108, rate:.21, reload:1.55, dmg:46, pellets:1, spread:.005, range:180, kick:.075, muzzle:-1.0, color:[.7,.88,1], auto:false, scope:true, model:"dmr_precision" },
   { id:"longshot", cat:"ar", price:530, name:"Longshot قناص", desc:"قناص إضافي بمنظار واضح وإيقاع أبطأ", sound:"sniper", mag:4, reserve:28, rate:1.25, reload:2.35, dmg:120, pellets:1, spread:.0012, range:250, kick:.17, muzzle:-1.22, color:[.8,.92,1], auto:false, scope:true, model:"sniper_long" },
-  { id:"atlas_lmg", cat:"ar", price:470, name:"Atlas LMG", desc:"رشاش دعم ثقيل بخزنة كبيرة", sound:"heavy", mag:85, reserve:255, rate:.095, reload:2.9, dmg:26, pellets:1, spread:.023, range:145, kick:.054, muzzle:-1.0, color:[.8,.72,.42], auto:true, model:"lmg_belt" }
+  { id:"atlas_lmg", cat:"ar", price:470, name:"Atlas LMG", desc:"رشاش دعم ثقيل بخزنة كبيرة", sound:"heavy", mag:85, reserve:255, rate:.095, reload:2.9, dmg:26, pellets:1, spread:.023, range:145, kick:.054, muzzle:-1.0, color:[.8,.72,.42], auto:true, model:"lmg_belt" },
+  { id:"falcon_burst", cat:"ar", price:410, name:"Falcon Burst", desc:"بندقية تكتيكية بثلاث طلقات متتابعة", sound:"falcon", mag:27, reserve:162, rate:.19, reload:1.65, dmg:29, pellets:1, spread:.008, range:165, kick:.06, muzzle:-.88, color:[.35,.72,1], auto:false, model:"falcon_burst" },
+  { id:"ranger_carbine", cat:"ar", price:360, name:"Ranger Carbine", desc:"كاربين خفيف سريع للحركة", sound:"smg", mag:32, reserve:192, rate:.085, reload:1.35, dmg:23, pellets:1, spread:.014, range:125, kick:.035, muzzle:-.72, color:[.45,1,.65], auto:true, model:"ranger_carbine" }
 ];
 const SG_LIST = [
   { id:"pump", cat:"sg", price:230, name:"بامب شوتجن", desc:"قريب: دمج خرافي • بعيد: ضعيف", sound:"shotgun", mag:5, reserve:30, rate:.75, reload:1.5, dmg:14, pellets:8, spread:.085, range:38, kick:.19, muzzle:-.72, color:[1,.5,.18], shotgun:true, model:"sg_pump" },
@@ -1620,7 +1682,7 @@ function flowDir(x, z) {
 // ---------- game state ----------
 let state = "splash", enemies = [], shots = [], grenades = [], bits = [], holes = [], tracers = [], pending = [], corpses = [];
 let previewWeapon = null;
-let navT = 0, rules = DIFF.medium, wx = null, clock = 0, radarT = 0, fpsN = 0, fpsT = 0, deathTimer = null, deathT = 0;
+let navT = 0, rules = DIFF.medium, wx = null, clock = 0, radarT = 0, fpsN = 0, fpsT = 0, deathTimer = null, deathT = 0, spectateTargetId = null;
 let curFov = SETTINGS.fov * Math.PI / 180;
 const stick = { x:0, y:0 }, air = { fog:[0,0,0], light:[1,1,1], tint:[1,1,1], start:75, end:280, key:"clear" };
 let timeLeft = 120, keys = {}, firing = false, orbit = 0, stepT = 0, notifT = 0, hitT = 0, dip = 0, shake = 0, emptyAlertT = 0, nextId = 0, nearChest = null, nearDrop = null;
@@ -1670,9 +1732,17 @@ function corpseAngle(t) {
   if (t < .75) return 1.52 * Math.pow(t/.75, 2.2);
   return 1.52 - (t < 1.05 ? Math.sin((t-.75)/.3*Math.PI)*.12 : 0);
 }
+function awardProgress(kills=1) {
+  SETTINGS.xp = (Number(SETTINGS.xp)||0) + 100*kills;
+  SETTINGS.level = Math.floor(SETTINGS.xp/750)+1;
+  SETTINGS.killStreak = (Number(SETTINGS.killStreak)||0)+kills;
+  SETTINGS.bestStreak = Math.max(Number(SETTINGS.bestStreak)||0, SETTINGS.killStreak);
+  save(); renderRoomBar();
+  notify("⭐ +"+(100*kills)+" XP • المستوى "+SETTINGS.level+" • سلسلة "+SETTINGS.killStreak);
+}
 function killFoe(e) {
   enemies.splice(enemies.indexOf(e), 1);
-  P.elims++; P.score += 100; SETTINGS.coins += 35; save(); updateCoinsUI(); Sound.kill();
+  P.elims++; P.score += 100; SETTINGS.coins += 35; awardProgress(); updateCoinsUI(); Sound.kill();
   burst(e.x, e.y+1.1, e.z, [1,.75,.3], 16, 6.5, .45, .07);
   notify("تم القضاء على " + e.name + " (+35 عملة)");
   addCorpse(e.x, e.y, e.z, e.yaw, e.look, P);
@@ -1904,15 +1974,18 @@ function finishOver(dead) {
   $("overStats").innerHTML = (record ? "🏆 <b>رقم قياسي جديد!</b><br>" : "") + "النقاط: <b>" + P.score + "</b><br>القضاء: <b>" + P.elims + "</b><br>الخريطة: <b>" + map.label + "</b>";
   $("overOverlay").classList.remove("hidden");
 }
-function end(dead) {
+function end(dead, killerId=null) {
+  spectateTargetId = killerId || null;
+  if (dead) { SETTINGS.killStreak = 0; save(); }
   firing = false; zoom(false);
   $("hud").style.display = "none"; $("touch").style.display = "none"; $("damageFlash").style.opacity = 0; $("shieldFlash").style.opacity = 0;
   if (document.pointerLockElement) document.exitPointerLock();
   if (dead) {
     state = "dying"; deathT = 0; Sound.death();
     addCorpse(P.x, P.y, P.z, P.yaw, myLook(), null);
-    setTimeout(() => { if (state === "dying") $("deathOverlay").classList.add("show"); }, 1300);
-    deathTimer = setTimeout(() => { state = "over"; finishOver(true); }, 2800);
+    $("deathText").textContent = killerId ? "SPECTATING" : "ELIMINATED";
+    setTimeout(() => { if (state === "dying") $("deathOverlay").classList.add("show"); }, 900);
+    deathTimer = setTimeout(() => { state = "over"; finishOver(true); }, killerId ? 9000 : 2800);
   } else { state = "over"; finishOver(false); }
 }
 function updateFoe(e, dt) {
@@ -2135,9 +2208,11 @@ function render() {
     cam = [px-4.6, sy+3.0, 14+8.0];
     M4.lookAt(view, cam, [targetX, sy+1.55, 14], [0,1,0]);
   } else if (state === "dying") {
-    const dist = 2.4 + Math.min(6.5, deathT*3.4), h = Math.max(.55, 1.8 - deathT*.45);
-    cam = [P.x + Math.cos(orbit)*dist, P.y + h, P.z + Math.sin(orbit)*dist];
-    M4.lookAt(view, cam, [P.x, P.y + .45, P.z], [0,1,0]);
+    const target = spectateTargetId ? remotePlayers.get(spectateTargetId) : null;
+    const tx = target && !target.dead ? target.x : P.x, ty = target && !target.dead ? target.y : P.y, tz = target && !target.dead ? target.z : P.z;
+    const dist = 3.2 + Math.min(5.5, deathT*1.8), h = Math.max(1.4, 2.6 - deathT*.08);
+    cam = [tx + Math.cos(orbit)*dist, ty + h, tz + Math.sin(orbit)*dist];
+    M4.lookAt(view, cam, [tx, ty + 1.1, tz], [0,1,0]);
   } else if (inGame) {
     const jx = (Math.random()-.5)*shake, jy = (Math.random()-.5)*shake;
     const lo = leanOff(); cam = [P.x+lo[0] + jx, P.y+eyeH()-dip + jy - Math.abs(P.lean)*.08, P.z+lo[1]];
@@ -2335,7 +2410,7 @@ function updateLobbySelectionStatus() {
 // ---------- shop & drawers ----------
 function updateCoinsUI() {
   $("lobbyCoinsBadge").textContent = "🪙 " + SETTINGS.coins;
-  $("lobbyLevelVal").textContent = Math.max(1, Math.floor((SETTINGS.coins || 0) / 250) + 1);
+  $("lobbyLevelVal").textContent = Math.max(1, Number(SETTINGS.level)||1);
 }
 function renderShopCat(id, list, cat, extraMeter) {
   const host = $(id); host.textContent = "";
@@ -2394,6 +2469,7 @@ $("shopRedeemBtn").onclick = () => {
 
 function setLobbyDrawer(fn) {
   Sound.init(); Sound.ui();
+  if (fn === "play") { $("playHub").classList.remove("show"); $("playHub").setAttribute("aria-hidden","true"); }
   const page = ["play","locker","shop","rooms","settings"].includes(fn) ? fn : "play";
   document.querySelectorAll(".fnTab").forEach(t => t.classList.toggle("active", t.dataset.fn === page));
   ["locker","shop","rooms","settings"].forEach(k => {
@@ -2421,6 +2497,8 @@ function openLobby3D() {
   $("mapPickerModal").classList.add("hidden");
   $("lobbyOverlay").classList.add("show");
   setLobbyDrawer("play");
+  $("playHub").classList.remove("show");
+  $("playHub").setAttribute("aria-hidden","true");
   renderRoomBar();
   updateLobbySelectionStatus();
   $("lobbyMapLabel").textContent = MAPS[SETTINGS.map] ? MAPS[SETTINGS.map].label : "MO7 ARENA";
@@ -2453,8 +2531,46 @@ function dropSocket() {
   if (ws) try { ws.close(); } catch (e) {}
 }
 
+let brQueueActive = false;
+function setBRQueueText(text) { if ($("brQueueText")) $("brQueueText").textContent = text; }
+async function joinBattleRoyaleQueue() {
+  if (brQueueActive) { $("brQueuePanel").classList.add("show"); return; }
+  if (inRoom()) { netSend({ type:"leave" }); room = null; remotePlayers.clear(); }
+  isStartingMatch = true;
+  $("brQueuePanel").classList.add("show");
+  setBRQueueText("جاري الاتصال بسيرفر Render والانضمام إلى طابور باتل رويال...");
+  try {
+    if (!wsClient || wsClient.readyState === WebSocket.CLOSED || wsClient.readyState === WebSocket.CLOSING) {
+      wsClient = new WebSocket(SERVER_WS_URL);
+      attachMultiplayerHandlers();
+    }
+    if (wsClient.readyState !== WebSocket.OPEN) {
+      await new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => reject(new Error("انتهت مهلة الاتصال بالسيرفر")), 15000);
+        wsClient.addEventListener("open", () => { clearTimeout(timeout); resolve(); }, { once:true });
+        wsClient.addEventListener("error", () => { clearTimeout(timeout); reject(new Error("تعذر الاتصال بسيرفر Render")); }, { once:true });
+      });
+    }
+    netSend({ type:"br_join", name:SETTINGS.playerName, look:myLook() });
+    brQueueActive = true;
+    setBRQueueText("تم إرسال طلب الانضمام. جاري انتظار تأكيد السيرفر...");
+  } catch (e) {
+    brQueueActive = false;
+    setBRQueueText(e.message || "تعذر دخول طابور باتل رويال.");
+    notify(e.message || "تعذر الاتصال بالسيرفر");
+  } finally { isStartingMatch = false; }
+}
+function cancelBattleRoyaleQueue() {
+  if (wsClient && wsClient.readyState === WebSocket.OPEN) netSend({ type:"br_leave" });
+  brQueueActive = false;
+  $("brQueuePanel").classList.remove("show");
+  setBRQueueText("تم إلغاء البحث عن مباراة.");
+}
+$("brQueueCancel").onclick = cancelBattleRoyaleQueue;
+
 function onPlayClicked() {
   Sound.init(); setRoomErr("");
+  if (SETTINGS.playMode === "battleRoyale") return joinBattleRoyaleQueue();
   if (inRoom()) return enterMatch();
   const mode = SETTINGS.entryMode || "random";
   if (mode === "join" && cleanCode($("roomCodeInput").value).length < 4) {
@@ -2490,6 +2606,7 @@ async function startWithMap(chosenMap) {
   finally { isStartingMatch = false; }
 }
 function menu() {
+  spectateTargetId = null;
   if (deathTimer) { clearTimeout(deathTimer); deathTimer = null; }
   $("deathOverlay").classList.remove("show");
   if (inRoom()) netSend({ type:"away" });
@@ -2521,6 +2638,29 @@ $("nameModalInput").onkeydown = e => { e.stopPropagation(); if (e.key === "Enter
 $("leaveBtn").onclick = $("leaveBtn2").onclick = e => { e.stopPropagation(); e.currentTarget.blur(); Sound.init(); leaveRoom(); };
 $("visPublic").onclick = () => { createVis = "public"; setRoomErr(""); syncEntryUI(); updateLobbySelectionStatus(); };
 $("visPrivate").onclick = () => { createVis = "private"; if (cleanCode(SETTINGS.roomCode).length < 4) SETTINGS.roomCode = makeRoomCode(); setRoomErr(""); save(); syncEntryUI(); updateLobbySelectionStatus(); };
+function closeModeChooser() { $("playHub").classList.remove("show"); $("playHub").setAttribute("aria-hidden","true"); }
+function choosePlayMode(mode) {
+  SETTINGS.playMode = mode;
+  save();
+  closeModeChooser();
+  setRoomErr("");
+  if (mode === "battleRoyale") {
+    setLobbyDrawer("play");
+    notify("تم اختيار باتل رويال. اضغط PLAY لبدء البحث عن مباراة.");
+  } else {
+    SETTINGS.entryMode = SETTINGS.entryMode || "random";
+    syncEntryUI();
+    setLobbyDrawer("rooms");
+  }
+  renderRoomBar();
+}
+$("hubRooms").onclick = () => choosePlayMode("rooms");
+$("hubBattleRoyale").onclick = () => choosePlayMode("battleRoyale");
+$("closePlayHub").onclick = closeModeChooser;
+$("lobbyModeBtn").onclick = () => { $("playHub").classList.add("show"); $("playHub").setAttribute("aria-hidden","false"); };
+$("roomsChooseBR").onclick = () => choosePlayMode("battleRoyale");
+$("roomsBackToLobby").onclick = () => setLobbyDrawer("play");
+
 $("splashStartBtn").onclick = openLobby3D;
 $("lobbySplashBtn").onclick = openSplash;
 $("lobbyStartBtn").onclick = onPlayClicked;
@@ -2532,10 +2672,10 @@ document.querySelectorAll(".fnModeBtn").forEach(btn => btn.onclick = () => {
   if (SETTINGS.entryMode === "create" && cleanCode(SETTINGS.roomCode).length < 4) SETTINGS.roomCode = makeRoomCode();
   setRoomErr(""); save(); syncEntryUI();
 });
-$("modeRandom").onclick = () => { SETTINGS.entryMode = "random"; setRoomErr(""); save(); syncEntryUI(); };
-$("modeCreate").onclick = () => { SETTINGS.entryMode = "create"; if (cleanCode(SETTINGS.roomCode).length < 4) SETTINGS.roomCode = makeRoomCode(); setRoomErr(""); save(); syncEntryUI(); };
-$("modeJoin").onclick = () => { SETTINGS.entryMode = "join"; setRoomErr(""); save(); syncEntryUI(); };
-$("modeBots").onclick = () => { SETTINGS.entryMode = "bots"; setRoomErr(""); save(); syncEntryUI(); };
+$("modeRandom").onclick = () => { SETTINGS.playMode = "rooms"; SETTINGS.entryMode = "random"; setRoomErr(""); save(); syncEntryUI(); };
+$("modeCreate").onclick = () => { SETTINGS.playMode = "rooms"; SETTINGS.entryMode = "create"; if (cleanCode(SETTINGS.roomCode).length < 4) SETTINGS.roomCode = makeRoomCode(); setRoomErr(""); save(); syncEntryUI(); };
+$("modeJoin").onclick = () => { SETTINGS.playMode = "rooms"; SETTINGS.entryMode = "join"; setRoomErr(""); save(); syncEntryUI(); };
+$("modeBots").onclick = () => { SETTINGS.playMode = "rooms"; SETTINGS.entryMode = "bots"; setRoomErr(""); save(); syncEntryUI(); };
 $("genCodeBtn").onclick = () => { SETTINGS.entryMode = "create"; createVis = "private"; SETTINGS.roomCode = makeRoomCode(); setRoomErr(""); save(); syncEntryUI(); notify("رمز جديد: " + SETTINGS.roomCode); };
 $("copyCodeBtn").onclick = () => {
   const c = cleanCode($("roomCodeInput").value || SETTINGS.roomCode);
@@ -2574,6 +2714,7 @@ const rgb = c => "background:rgb(" + c.map(v => v*255|0) + ")";
 choices("pantsSel", PANTS.map((c, i) => [i, "", rgb(c)]), SETTINGS.pants, v => { SETTINGS.pants = v; }, "swatch");
 choices("skins", SKINS.map((c, i) => [i, "", rgb(c)]), SETTINGS.skin, v => { SETTINGS.skin = v; }, "swatch");
 choices("packs", [[true,"نعم"],[false,"لا"]], SETTINGS.pack, v => { SETTINGS.pack = v; });
+choices("parachutes", [["classic","🪂 كلاسيكية"],["wing","🦅 جناح"],["neon","💠 نيون"],["gold","👑 ذهبية"]], SETTINGS.parachute || "classic", v => { SETTINGS.parachute = v; });
 $("randomBtn").onclick = () => { Sound.init(); Sound.ui(); for (const id of ["colors","pantsSel","skins","accs","outfits","packs"]) { const c = $(id).children; c[Math.random()*c.length|0].click(); } };
 for (const k of ["fov","masterVol","sfxVol","sens","sniperSens","touchSens","bright","chSize","minutes","foes","chColor","touchMode"]) {
   $(k).value = SETTINGS[k];
