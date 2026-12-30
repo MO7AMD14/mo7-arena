@@ -8,7 +8,26 @@
 <meta name="google-site-verification" content="ex_qBB79AilifaHOXdG1_Ipmz8xWselbSLUXTRfu6ks" />
 <meta name="description" content="العب لعبة MO7 ARENA (لعبة طنطاوي / ط ن ط ا و ي) — لعبة تصويب ثلاثية الأبعاد أونلاين وضد الكمبيوتر في المتصفح مع خرائط متعددة، أسلحة، شيلد، وغرف للأصدقاء.">
 <meta name="keywords" content="لعبة طنطاوي, ط ن ط ا و ي, MO7 أرينا, MO7 ARENA, MO7, لعبة MO7, لعبة تصويب ثلاثية الأبعاد, ألعاب متصفح">
-<meta name="robots" content="index, follow">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="author" content="MO7 ARENA">
+<meta name="application-name" content="MO7 ARENA">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ar_QA">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="MO7 ARENA | لعبة طنطاوي">
+<meta name="twitter:description" content="العب لعبة طنطاوي MO7 ARENA أونلاين: باتل رويال وغرف تصويب ثلاثية الأبعاد.">
+<script type="application/ld+json">
+{
+  "@context":"https://schema.org",
+  "@type":"VideoGame",
+  "name":"MO7 ARENA",
+  "alternateName":["لعبة طنطاوي","MO7 أرينا","أرينا MO7","MO7"],
+  "inLanguage":"ar",
+  "genre":["Action","Shooter","Battle Royale"],
+  "gamePlatform":["Web Browser","Desktop"],
+  "description":"لعبة طنطاوي MO7 ARENA: لعبة تصويب ثلاثية الأبعاد في المتصفح، تضم باتل رويال وغرف لعب أونلاين."
+}
+</script>
 <meta property="og:title" content="MO7 ARENA | لعبة طنطاوي - لعبة تصويب ثلاثية الأبعاد">
 <meta property="og:description" content="العب لعبة MO7 أرينا (لعبة طنطاوي) ثلاثية الأبعاد في المتصفح: غرف أونلاين، كود خاص، خرائط متعددة، وتخصيص كامل.">
 <meta property="og:type" content="website">
@@ -918,7 +937,7 @@ function attachMultiplayerHandlers() {
     } else if (msg.type === "br_state" && msg.id !== myNetId) {
       const rp = remotePlayers.get(msg.id);
       const pos = msg.position || {};
-      if (rp && Number.isFinite(Number(pos.x)) && Number.isFinite(Number(pos.z))) Object.assign(rp,{x:Number(pos.x),z:Number(pos.z),y:Number(pos.y)||rp.y||0,dead:false});
+      if (rp && Number.isFinite(Number(pos.x)) && Number.isFinite(Number(pos.z))) Object.assign(rp,{x:Number(pos.x),z:Number(pos.z),y:Number(pos.y)||rp.y||0,yaw:Number(msg.rotation)||rp.yaw||0,dead:false});
       return;
     } else if (msg.type === "joined") {
       myNetId = msg.id;
@@ -1846,7 +1865,7 @@ function freeSpot() {
 const NAMES = ["فيكس","نوفا","كاي","زيد","صقر","ذيب","رعد","ليث"];
 function spawnFoe() {
   const id = nextId++, [x, y, z] = freeSpot();
-  enemies.push({ x,y,z, vy:0, ground:true, yaw:0, hp:100, elims:0, flash:0, cool:rnd(1.4,2.8), side:id%2?1:-1, think:0, sees:false, stuck:0, detour:0,
+  enemies.push({ x,y,z, vy:0, ground:true, yaw:rnd(-Math.PI,Math.PI), hp:100, elims:0, flash:0, cool:rnd(1.4,2.8), side:id%2?1:-1, think:0, sees:false, alerted:false, patrolT:rnd(1,4), patrolX:x+rnd(-12,12), patrolZ:z+rnd(-12,12), stuck:0, detour:0,
     walk:0, cover:null, look:{ shirt:COLORS[id % COLORS.length][1], pants:PANTS[id % PANTS.length], skin:SKINS[id % SKINS.length], hat:["helmet","cap","helmet","visor"][id % 4], outfit:["striker","armored","scout"][id % 3], pack:id%2 === 0 },
     name:NAMES[id % NAMES.length], color:COLORS[id % COLORS.length][1] });
 }
@@ -2010,7 +2029,7 @@ function explodeGrenade(g) {
   }
   notify("💥 انفجار! القنبلة تقضي على من يقع داخل نطاقها");
 }
-function damageFoe(e, dmg) { if (e.hp <= 0) return; e.hp -= dmg; e.flash = .12; if (e.hp <= 0) return killFoe(e); }
+function damageFoe(e, dmg) { if (e.hp <= 0) return; e.alerted = true; e.hp -= dmg; e.flash = .12; if (e.hp <= 0) return killFoe(e); }
 function fireWeapon() {
   const i = P.slot, w = P.slots[i];
   if (!w || w.kind || P.cool > 0 || P.reload > 0 || P.swapAnim > .4) return;
@@ -2156,28 +2175,35 @@ function end(dead, killerId=null) {
   } else { state = "over"; finishOver(false); }
 }
 function updateFoe(e, dt) {
-  e.flash = Math.max(0, e.flash-dt);
-  const dx = P.x-e.x, dz = P.z-e.z, dist = Math.hypot(dx, dz) || 1;
-  e.think -= dt;
-  const from = [e.x, e.y+1.6, e.z], to = [dx, P.y+eyeH()-.3-from[1], dz], l = Math.hypot(...to) || 1, dir = to.map(v => v/l);
-  if (e.think <= 0) { e.think = rnd(.2,.34); e.sees = dist < rules.sight && cast(from, dir, l).t >= l-.1; }
-  let mx = 0, mz = 0, spd = rules.speed;
-  if (e.sees && dist < rules.keep) { mx = -dz/dist*e.side; mz = dx/dist*e.side; spd *= .65; }
-  else { const f = rules.path && flowDir(e.x, e.z); if (f) { mx = f[0]; mz = f[1]; } else { mx = dx/dist; mz = dz/dist; } }
-  e.yaw = !e.sees && (mx || mz) ? Math.atan2(-mx, -mz) : Math.atan2(-dx, -dz);
-  const ox = e.x, oz = e.z;
-  move(e, mx*spd*dt, mz*spd*dt, .42, 1.95);
-  const went = Math.hypot(e.x-ox, e.z-oz);
-  e.walk = went > .005 ? e.walk + went*2.6 : 0;
-  if ((mx || mz) && went < spd*dt*.35) e.stuck += dt; else e.stuck = Math.max(0, e.stuck-dt);
-  if (e.stuck > .4 && e.ground) { e.vy = 8.6; e.ground = false; e.stuck = 0; e.side *= -1; }
-  fall(e, dt, .42, 1.95);
-  e.cool -= dt;
-  if (e.cool <= 0 && e.sees) {
-    e.cool = rnd(...rules.cool);
-    Sound.foe();
-    const v = [dx, to[1], dz], n = Math.hypot(...v), d = v.map(q => q/n + rnd(-rules.spread, rules.spread));
-    shots.push({ x:from[0], y:from[1], z:from[2], vx:d[0]*44, vy:d[1]*44, vz:d[2]*44, life:2.8, owner:e });
+  e.flash=Math.max(0,e.flash-dt);
+  const dx=P.x-e.x,dz=P.z-e.z,dist=Math.hypot(dx,dz)||1;
+  e.think-=dt;
+  const from=[e.x,e.y+1.6,e.z],to=[dx,P.y+eyeH()-.3-from[1],dz],l=Math.hypot(...to)||1;
+  const dir=to.map(v=>v/l);
+  if(e.think<=0){e.think=rnd(.18,.3);e.sees=dist<rules.sight&&cast(from,dir,l).t>=l-.1;}
+  let mx=0,mz=0,spd=rules.speed*.48;
+  if(e.sees||e.alerted){
+    if(dist>1&&dist<rules.keep){mx=(-dz/dist)*e.side*.22;mz=(dx/dist)*e.side*.22;}
+    spd=rules.speed*.38;e.yaw=Math.atan2(-dx,-dz);
+  } else {
+    e.patrolT-=dt;
+    if(e.patrolT<=0||Math.hypot(e.patrolX-e.x,e.patrolZ-e.z)<1.2){
+      e.patrolT=rnd(2.8,6.5);e.patrolX=e.x+rnd(-13,13);e.patrolZ=e.z+rnd(-13,13);
+    }
+    const px=e.patrolX-e.x,pz=e.patrolZ-e.z,pl=Math.hypot(px,pz)||1;
+    mx=px/pl;mz=pz/pl;e.yaw=Math.atan2(-mx,-mz);
+  }
+  const ox=e.x,oz=e.z;move(e,mx*spd*dt,mz*spd*dt,.42,1.95);
+  const went=Math.hypot(e.x-ox,e.z-oz);
+  e.walk=went>.005?e.walk+went*2.6:0;
+  if((mx||mz)&&went<spd*dt*.35)e.stuck+=dt;else e.stuck=Math.max(0,e.stuck-dt);
+  if(e.stuck>.7&&e.ground){e.patrolT=0;e.stuck=0;e.side*=-1;}
+  fall(e,dt,.42,1.95);e.cool-=dt;
+  if(e.cool<=0&&e.sees&&dist<rules.sight){
+    e.cool=rnd(...rules.cool);Sound.foe();
+    const v=[dx,to[1],dz],n=Math.hypot(...v)||1;
+    const d=v.map(q=>q/n+rnd(-rules.spread*1.7,rules.spread*1.7));
+    shots.push({x:from[0],y:from[1],z:from[2],vx:d[0]*34,vy:d[1]*34,vz:d[2]*34,life:2.8,owner:e});
   }
 }
 function update(dt) {
@@ -2401,9 +2427,15 @@ function render() {
   } else if (state === "dying") {
     const target = spectateTargetId ? remotePlayers.get(spectateTargetId) : null;
     const tx = target && !target.dead ? target.x : P.x, ty = target && !target.dead ? target.y : P.y, tz = target && !target.dead ? target.z : P.z;
-    const dist = 3.2 + Math.min(5.5, deathT*1.8), h = Math.max(1.4, 2.6 - deathT*.08);
-    cam = [tx + Math.cos(orbit)*dist, ty + h, tz + Math.sin(orbit)*dist];
-    M4.lookAt(view, cam, [tx, ty + 1.1, tz], [0,1,0]);
+    if (target && !target.dead) {
+      const yaw=Number(target.yaw)||0;
+      cam=[tx,ty+1.68,tz];
+      M4.lookAt(view,cam,[tx-Math.sin(yaw)*12,ty+1.55,tz-Math.cos(yaw)*12],[0,1,0]);
+    } else {
+      const dist=3.2+Math.min(5.5,deathT*1.8),h=Math.max(1.4,2.6-deathT*.08);
+      cam=[tx+Math.cos(orbit)*dist,ty+h,tz+Math.sin(orbit)*dist];
+      M4.lookAt(view,cam,[tx,ty+1.1,tz],[0,1,0]);
+    }
   } else if (inGame && brScene && brScene.phase === "bus") {
     // Third-person framing makes the blue bus clearly visible during flight.
     const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw);
@@ -2517,7 +2549,7 @@ function render() {
     draw(getItemMesh(shownItem), M4.trs(M, x, y, z, P.recoil*(ads ? .2 : .8)+tilt, ads ? 0 : .05, tilt*.4 + headLeanRoll));
     if (SETTINGS.hands && !shownItem.kind && !(brScene && brScene.phase === "bus")) { draw(sleeveMesh, M, COLORS[SETTINGS.colorIdx][1]); draw(handMesh, M, SKINS[SETTINGS.skin]); }
     if (P.flash > 0 && !shownItem.kind && sw === 0) { const s = rnd(.75, 1.2); draw(flameMesh, M4.trs(M, x - (ads ? 0 : .035), y+.012, z+(shownItem.muzzle||-.8), 0, 0, rnd(0, 3), s, s, s), undefined, true); }
-  } else if (!shownItem && SETTINGS.hands && !(brScene && brScene.phase === "bus")) {
+   } else if (!shownItem && SETTINGS.hands && !brScene && !inRoom() && SETTINGS.entryMode === "bots") {
     draw(sleeveMesh, M4.trs(M, .18, -.26, -.38), COLORS[SETTINGS.colorIdx][1]);
     draw(handMesh, M4.trs(M, .18, -.26, -.38), SKINS[SETTINGS.skin]);
   }
