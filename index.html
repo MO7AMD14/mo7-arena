@@ -447,7 +447,7 @@ body.showroom-page #lobbyOverlay #drawer-shop{padding-right:55vw!important}
 <div id="shieldFlash" class="fx"></div>
 <div id="slideVignette" class="fx"></div>
 <div id="scopeOverlay"><div class="ring"></div><div class="lineH"></div><div class="lineV"></div><div class="dot"></div></div>
-<div id="deathOverlay"><div id="deathText">GAME OVER</div></div>
+<div id="deathOverlay"><div id="deathText">GAME OVER</div><div id="deathMeta" style="margin-top:14px;font-size:clamp(14px,2vw,22px);font-weight:800;color:#fff;text-shadow:0 2px 12px #000;text-align:center"></div></div>
 <div id="flash" class="fx"></div>
 
 <!-- Luxury Minimal Entry Screen -->
@@ -850,20 +850,27 @@ function attachMultiplayerHandlers() {
       return;
     } else if (msg.type === "br_match_end") {
       brQueueActive = false;
-      $("brQueuePanel").classList.add("show");
-      setBRQueueText(msg.won ? "مبروك! أنت الفائز • XP: " + (msg.xp || 0) : "انتهت المباراة • القتلات: " + (msg.kills || 0) + " • XP: " + (msg.xp || 0));
+      $("brQueuePanel").classList.remove("show");
+      if (deathTimer) { clearTimeout(deathTimer); deathTimer = null; }
+      state = "over";
+      brScene = null;
+      finishOver(!msg.won);
+      $("overTitle").textContent = msg.won ? "🏆 VICTORY ROYALE!" : "انتهت مباراة باتل رويال";
+      $("overStats").innerHTML = (msg.won ? "أنت آخر لاعب صامد!<br>" : "") + "الإقصاءات: <b>" + (msg.kills||0) + "</b><br>XP: <b>" + (msg.xp||0) + "</b><br>السلسلة: <b>" + (msg.streak||0) + "</b>";
+      $("againBtn").textContent = "بحث عن مباراة جديدة";
+      $("pickNextBtn").style.display = "none";
       return;
     } else if (msg.type === "br_loot_sync") {
       // Server-owned loot is authoritative in Battle Royale.
       if (brScene && Array.isArray(msg.loot)) {
-        lootDrops = msg.loot.filter(x => x && !x.taken && x.type !== "chest").map(x => ({ id:String(x.id), x:Number(x.x)||0, y:Number(x.y)||height(Number(x.x)||0,Number(x.z)||0)+.25, z:Number(x.z)||0, item:brResolveItem(x.item), rot:0, serverOwned:true }));
+        lootDrops = msg.loot.filter(x => x && !x.taken && x.type !== "chest").map(x => ({ id:String(x.id), x:Number(x.x)||0, y:(x.y!==null&&x.y!==undefined&&Number.isFinite(Number(x.y)))?Number(x.y)+.25:height(Number(x.x)||0,Number(x.z)||0)+.25, z:Number(x.z)||0, item:brResolveItem(x.item), rot:0, serverOwned:true }));
         chests.forEach(c => { const v = msg.loot.find(x => x && x.id === c.id); if (v) c.opened = !!v.taken; });
       }
       return;
     } else if (msg.type === "br_loot_spawn") {
       if (brScene && msg.loot && msg.loot.id) {
         const l = msg.loot;
-        if (!lootDrops.some(d => d.id === String(l.id))) lootDrops.push({ id:String(l.id), x:Number(l.x)||0, y:Number(l.y)||height(Number(l.x)||0,Number(l.z)||0)+.25, z:Number(l.z)||0, item:brResolveItem(l.item), rot:0, serverOwned:true });
+        if (!lootDrops.some(d => d.id === String(l.id))) lootDrops.push({ id:String(l.id), x:Number(l.x)||0, y:(l.y!==null&&l.y!==undefined&&Number.isFinite(Number(l.y)))?Number(l.y)+.25:height(Number(l.x)||0,Number(l.z)||0)+.25, z:Number(l.z)||0, item:brResolveItem(l.item), rot:0, serverOwned:true });
       }
       return;
     } else if (msg.type === "br_pickup_success") {
@@ -891,12 +898,15 @@ function attachMultiplayerHandlers() {
     } else if (msg.type === "br_player_eliminated") {
       const rp = remotePlayers.get(msg.victimId);
       if (rp) { rp.dead = true; addCorpse(rp.x,rp.y,rp.z,rp.yaw,rp.look||myLook(),P); }
-      if (msg.killerId === myNetId) { P.elims++; P.score += 100; hud(); }
+      if (msg.killerId === myNetId && !brScene) { P.elims++; P.score += 100; hud(); }
       notify((msg.victimName || "لاعب") + " تم إقصاؤه");
       return;
     } else if (msg.type === "br_eliminated") {
-      if (brScene) {
+      if (brScene && state !== "dying" && state !== "over") {
         brScene.phase = "ended";
+        const killer = remotePlayers.get(msg.killerId);
+        const killerWeapon = findItem(msg.weapon || "") || findItem(msg.weaponName || "");
+        $("deathMeta").textContent = "تم إقصاؤك بواسطة " + ((msg.killer && msg.killer.name) || (killer && killer.name) || "لاعب") + " • السلاح: " + (killerWeapon ? killerWeapon.name : (msg.weaponName || msg.weapon || "غير معروف"));
         notify("تم إقصاؤك من باتل رويال");
         end(true, msg.killerId);
       }
@@ -940,12 +950,12 @@ function attachMultiplayerHandlers() {
       if (P.shield > 0) { const t = Math.min(P.shield, dmg); P.shield -= t; dmg -= t; P.shHurt = .8; }
       if (dmg > 0) { P.hp = Math.max(0, P.hp - dmg); P.hurt = .85; }
       if (P.hp <= 0) {
-        if (wsClient && wsClient.readyState === WebSocket.OPEN) {
-          wsClient.send(JSON.stringify({ type: "mp_ko", killerId: msg.from, victimId: myNetId }));
-        }
         hud();
-        $("pauseOverlay").classList.add("hidden"); $("nameModal").classList.add("hidden");
-        end(true, msg.from);
+        if (!brScene) {
+          if (wsClient && wsClient.readyState === WebSocket.OPEN) wsClient.send(JSON.stringify({ type: "mp_ko", killerId: msg.from, victimId: myNetId }));
+          $("pauseOverlay").classList.add("hidden"); $("nameModal").classList.add("hidden");
+          end(true, msg.from);
+        }
       } else { hud(); sendState(); }
     } else if (msg.type === "mp_ko") {
       const victimId = msg.victimId || msg.from;
@@ -956,7 +966,7 @@ function attachMultiplayerHandlers() {
         addCorpse(rp.x, rp.y, rp.z, rp.yaw, rp.look || myLook(), k);
         burst(rp.x, rp.y+1.1, rp.z, [1,.75,.3], 16, 6.5, .45, .07);
       }
-      if (msg.killerId === myNetId) {
+      if (msg.killerId === myNetId && !brScene) {
         P.elims++; P.score += 100; SETTINGS.coins += 35; awardProgress(); updateCoinsUI(); Sound.kill();
         notify("تم القضاء على لاعب أونلاين (+35 عملة)");
       }
@@ -1495,7 +1505,9 @@ const myLook = () => ({ shirt:COLORS[SETTINGS.colorIdx][1], pants:PANTS[SETTINGS
 const flameMesh = make(b => { box(b,0,0,0, .24,.04,.2, [1,.5,.1]); box(b,0,0,0, .04,.24,.2, [1,.6,.15]); box(b,0,0,-.08, .1,.1,.26, [1,.9,.4]); });
 
 let HALF = 115, brBig = false;
-const BR_CLUSTERS = [[-150,-150],[-75,-165],[0,-150],[75,-165],[150,-150],[-165,-75],[165,-75],[-150,0],[150,0],[-165,75],[165,75],[-150,150],[-75,165],[0,150],[75,165],[150,150]];
+const BR_AXIS = [-180,-140,-100,-60,-20,20,60,100,140,180];
+const BR_CLUSTERS = BR_AXIS.flatMap(z => BR_AXIS.map(x => [x,z]));
+const ROOM_FILL_CLUSTERS = [-80,-40,0,40,80].flatMap(z => [-80,-40,0,40,80].map(x => [x,z]));
 let clusters = [];
 const MAPS = {
   city:{ label:"أنقاض المدينة", desc:"باصات ومباني دورين واسعة وحوائط كثيرة", sky:[[.38,.36,.34],[.78,.74,.7]], fog:[.62,.6,.58], light:[.38,.84,.38], tex:"stone", wall:[.66,.5,.42], trees:55, hill:0 },
@@ -1538,7 +1550,7 @@ function near(x, z, r, fn) {
 function block(b, x, y, z, sx, sy, sz, c) { box(b, x,y,z, sx,sy,sz, c); solid(x-sx/2, y-sy/2, z-sz/2, x+sx/2, y+sy/2, z+sz/2); }
 
 function buildWorld(name) {
-  HALF = brBig ? 200 : 115; clusters = brBig ? CLUSTERS.concat(BR_CLUSTERS) : CLUSTERS;
+  HALF = brBig ? 200 : 115; clusters = brBig ? CLUSTERS.concat(BR_CLUSTERS) : CLUSTERS.concat(ROOM_FILL_CLUSTERS.filter(([x,z]) => !CLUSTERS.some(([a,b]) => a === x && b === z)));
   map = MAPS[name] || MAPS.city; SETTINGS.map = name;
   [groundMesh, staticMesh, woodMesh, skyMesh].forEach(free);
   solids = []; grid = new Map(); chests = []; lootDrops = []; grassPatches = []; treeCanopies = [];
@@ -1555,7 +1567,7 @@ function buildWorld(name) {
     block(wB, x, y+h/2, z, size, h, size, [1,.8,.5]);
     box(wB, x, y+h-.08, z, size+.06, .16, size+.06, [.55,.38,.22]);
   };
-  const house = (cx, cz, color, twoStory = false) => {
+  const house = (cx, cz, color, twoStory = false, threeStory = false) => {
     const y = height(cx, cz), w = 14, d = 13, h = 4.6, t = .42, door = 4.4;
     const sw = (w-door)/2, sd = (d-door)/2;
     for (const s of [-1,1]) {
@@ -1566,6 +1578,7 @@ function buildWorld(name) {
       block(sB, cx, y+3.75, cz+s*(d/2-t/2), door, 1.3, t, color);
       block(sB, cx+s*(w/2-t/2), y+3.75, cz, t, 1.3, door, color);
     }
+    addChest(cx, cz, y + .18);
     block(wB, cx-2.6, y+h+.18, cz, w-5.2, .36, d+.4, [.82,.72,.6]);
     block(wB, cx+4.2, y+h+.18, cz-3.2, 3.2, .36, d/2-2.4, [.82,.72,.6]);
     if (twoStory) {
@@ -1587,6 +1600,20 @@ function buildWorld(name) {
       }
       block(wB, cx, y2+h2+.18, cz, w+.8, .36, d+.8, [.72,.62,.52]);
       addChest(cx, cz, y2 + .3);
+      if (threeStory) {
+        const y3 = y2 + h2 + .36, h3 = 3.6;
+        for (const side of [-1,1]) {
+          block(sB, cx-4.2, y3+h3/2, cz+side*(d/2-t/2), 3.4, h3, t, color);
+          block(sB, cx+4.2, y3+h3/2, cz+side*(d/2-t/2), 3.4, h3, t, color);
+          block(sB, cx, y3+.55, cz+side*(d/2-t/2), 4.4, 1.1, t, color);
+          block(sB, cx, y3+3.1, cz+side*(d/2-t/2), 4.4, 1.0, t, color);
+        }
+        for (const side of [-1,1]) {
+          block(sB, cx+side*(w/2-t/2), y3+h3/2, cz, t, h3, d, color);
+        }
+        block(wB, cx, y3+h3+.18, cz, w+.8, .36, d+.8, [.68,.58,.48]);
+        addChest(cx, cz, y3 + .3);
+      }
     }
   };
   clusters.forEach(([cx, cz]) => {
@@ -1597,10 +1624,10 @@ function buildWorld(name) {
       const x = cx+sx*7.2, z = cz+sz*6.6;
       const makeTwo = isTwo && !placedTwo && sx > 0 && sz < 0;
       if (makeTwo) placedTwo = true;
-      house(x, z, map.wall.map(v => v * (sx*sz > 0 ? 1 : .84)), makeTwo);
+      const makeThree = makeTwo && (Math.abs(cx) + Math.abs(cz)) % 3 === 0;
+      house(x, z, map.wall.map(v => v * (sx*sz > 0 ? 1 : .84)), makeTwo || makeThree, makeThree);
       crate(x+sx*7.2, z+sz*2.2, 2.4);
     }
-    addChest(cx, cz, height(cx, cz));
   });
 
   const bus = (cx, cz, color) => {
@@ -2026,7 +2053,7 @@ function fireWeapon() {
       for (const target of [...enemies]) if (Math.hypot(target.x-end[0],target.z-end[2]) <= radius && Math.abs(target.y-end[1]) < 8) killFoe(target);
       if (SETTINGS.entryMode !== "bots") for (const rp of remotePlayers.values()) {
         if (!rp.dead && Math.hypot(rp.x-end[0],rp.z-end[2]) <= radius && Math.abs(rp.y-end[1]) < 8 && wsClient && wsClient.readyState===WebSocket.OPEN) {
-          wsClient.send(JSON.stringify({type:"mp_hit",targetId:rp.id,dmg:99999}));
+          wsClient.send(JSON.stringify({type:"mp_hit",targetId:rp.id,dmg:99999,weapon:(P.slots[P.slot]&&P.slots[P.slot].id)||"unknown"}));
         }
       }
       tracers.push({from:muzzle,dir:d,len:Math.max(.1,best),at:0,color:[1,.78,.12]});
@@ -2052,7 +2079,7 @@ function fireWeapon() {
       remoteHit.flash = .12;
       burst(end[0], end[1], end[2], [1,.72,.28], 4, 3);
       if (wsClient && wsClient.readyState === WebSocket.OPEN) {
-        wsClient.send(JSON.stringify({ type:"mp_hit", targetId:remoteHit.id, dmg:dAmt * (head ? 1.65 : 1) }));
+        wsClient.send(JSON.stringify({ type:"mp_hit", targetId:remoteHit.id, dmg:dAmt * (head ? 1.65 : 1), weapon:(P.slots[P.slot]&&P.slots[P.slot].id)||"unknown", shotDir:trDir, shotOrigin:{x:muzzle[0],y:muzzle[1],z:muzzle[2]} }));
       }
     } else if (wallHit.n) {
       const n = wallHit.n;
@@ -2113,7 +2140,9 @@ function finishOver(dead) {
   $("overOverlay").classList.remove("hidden");
 }
 function end(dead, killerId=null) {
+  if (state === "dying" || state === "over") return;
   spectateTargetId = killerId || null;
+  if (!killerId) $("deathMeta").textContent = "تم إقصاؤك";
   if (dead) { SETTINGS.killStreak = 0; save(); }
   firing = false; zoom(false);
   $("hud").style.display = "none"; $("touch").style.display = "none"; $("damageFlash").style.opacity = 0; $("shieldFlash").style.opacity = 0;
@@ -2215,7 +2244,7 @@ function update(dt) {
     brScene.phase = "active";
     if (!brScene.landed) {
       brScene.landed = true;
-      netSend({ type:"br_land", x:P.x, z:P.z });
+      netSend({ type:"br_land", x:P.x, z:P.z, chests:chests.map(c=>({id:c.id,x:c.x,y:c.y,z:c.z})) });
     }
     notify("وصلت إلى الأرض — اجمع الأسلحة من الصناديق");
   }
@@ -2501,12 +2530,28 @@ function loop(now) {
 }
 
 // ---------- controls ----------
-let wasLocked = false, mouseLook = null;
+let wasLocked = false, mouseLook = null, onlineMenuOpen = false, intentionalUnlock = false;
 const lock = () => { if (touchOn()) return; try { const p = canvas.requestPointerLock(); if (p) p.catch(() => {}); } catch (e) {} };
-function pause() { if (state !== "playing") return; state = "paused"; firing = false; keys = {}; zoom(false); clearTouch(); $("pauseOverlay").classList.remove("hidden"); $("touch").style.display = "none"; if (document.pointerLockElement) document.exitPointerLock(); }
-function resume() { state = "playing"; $("pauseOverlay").classList.add("hidden"); showTouch(); applyLook(); lock(); }
-document.addEventListener("pointerlockchange", () => { if (document.pointerLockElement === canvas) { wasLocked = true; mouseLook = null; } else if (wasLocked && state === "playing") { wasLocked = false; mouseLook = null; pause(); } });
-addEventListener("blur", pause);
+function pause() {
+  if (state !== "playing") return;
+  if (inRoom() || brScene) {
+    onlineMenuOpen = true; firing = false; zoom(false);
+    $("pauseOverlay").classList.remove("hidden");
+    intentionalUnlock = true;
+    if (document.pointerLockElement) document.exitPointerLock();
+    return;
+  }
+  state = "paused"; firing = false; keys = {}; zoom(false); clearTouch(); $("pauseOverlay").classList.remove("hidden"); $("touch").style.display = "none";
+  intentionalUnlock = true; if (document.pointerLockElement) document.exitPointerLock();
+}
+function resume() {
+  onlineMenuOpen = false; state = "playing"; $("pauseOverlay").classList.add("hidden"); showTouch(); applyLook(); lock();
+}
+document.addEventListener("pointerlockchange", () => {
+  if (document.pointerLockElement === canvas) { wasLocked = true; mouseLook = null; intentionalUnlock = false; }
+  else if (wasLocked && state === "playing") { wasLocked = false; mouseLook = null; if (!intentionalUnlock) pause(); }
+});
+addEventListener("blur", () => { if (!(inRoom() || brScene)) pause(); });
 addEventListener("keydown", e => {
   if (e.code === "Escape") { if (state === "playing") pause(); else if (state === "paused") resume(); return; }
   if (state !== "playing") return;
@@ -2708,6 +2753,12 @@ function enterMatch() {
 }
 
 function rematch() {
+  if (SETTINGS.playMode === "battleRoyale" || brScene) {
+    $("overOverlay").classList.add("hidden"); $("deathOverlay").classList.remove("show");
+    $("pickNextBtn").style.display = ""; $("againBtn").textContent = "العب مرة أخرى";
+    brScene = null; state = "lobby3D"; document.body.classList.remove("playing","battleroyale");
+    return joinBattleRoyaleQueue();
+  }
   if (SETTINGS.entryMode === "bots") return startWithMap(SETTINGS.map);
   if (inRoom() && wsClient && wsClient.readyState === WebSocket.OPEN) { Sound.init(); enterMatch(); notify("إعادة المباراة في نفس الغرفة"); }
   else { leaveRoom(); setRoomErr("خرجت من الغرفة، ادخل تاني."); }
@@ -2839,6 +2890,8 @@ function menu() {
   spectateTargetId = null;
   if (deathTimer) { clearTimeout(deathTimer); deathTimer = null; }
   $("deathOverlay").classList.remove("show");
+  if ($("deathMeta")) $("deathMeta").textContent = "";
+  onlineMenuOpen = false;
   if (inRoom()) netSend({ type:"away" });
   state = "lobby3D"; document.body.classList.remove("playing"); corpses = []; $("hud").style.display = "none"; $("touch").style.display = "none"; $("damageFlash").style.opacity = 0; $("shieldFlash").style.opacity = 0; $("slideVignette").style.opacity = 0; zoom(false);
   if (document.pointerLockElement) document.exitPointerLock();
