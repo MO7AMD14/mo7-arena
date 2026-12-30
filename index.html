@@ -773,7 +773,16 @@ let myNetId = null, netSyncT = 0;
 let room = null, createVis = null;
 const inRoom = () => !!room;
 const netSend = d => { if (wsClient && wsClient.readyState === WebSocket.OPEN) wsClient.send(JSON.stringify(d)); };
-const netPlayer = p => ({ id:p.id, name:p.name || "لاعب", look:p.look, x:0, y:0, z:14, yaw:0, walk:0, hp:MAX_HP, shield:50, flash:0, dead:true });
+const netPlayer = p => {
+  const pos = p.position || {};
+  const isBot = !!p.isBot;
+  return { id:p.id, name:p.name || "لاعب", look:p.look, isBot,
+    x:Number.isFinite(Number(pos.x)) ? Number(pos.x) : 0,
+    y:Number.isFinite(Number(pos.y)) ? Number(pos.y) : 0,
+    z:Number.isFinite(Number(pos.z)) ? Number(pos.z) : 14,
+    yaw:Number(p.rotation) || 0, walk:0, hp:MAX_HP, shield:0, flash:0,
+    dead:isBot ? p.alive === false : true };
+};
 function renderRoomBar() {
   document.body.classList.toggle("inroom", inRoom());
   $("roomBar").classList.toggle("show", inRoom());
@@ -937,7 +946,7 @@ function attachMultiplayerHandlers() {
     } else if (msg.type === "br_state" && msg.id !== myNetId) {
       const rp = remotePlayers.get(msg.id);
       const pos = msg.position || {};
-      if (rp && Number.isFinite(Number(pos.x)) && Number.isFinite(Number(pos.z))) Object.assign(rp,{x:Number(pos.x),z:Number(pos.z),y:Number(pos.y)||rp.y||0,yaw:Number(msg.rotation)||rp.yaw||0,dead:false});
+      if (rp && Number.isFinite(Number(pos.x)) && Number.isFinite(Number(pos.z))) Object.assign(rp,{x:Number(pos.x),z:Number(pos.z),y:Number(pos.y)||rp.y||0,yaw:Number(msg.rotation)||rp.yaw||0,walk:msg.animation === "idle" ? 0 : (msg.animation === "walk" ? .35 : .8),dead:false});
       return;
     } else if (msg.type === "joined") {
       myNetId = msg.id;
@@ -2227,7 +2236,10 @@ function update(dt) {
     }
   }
   shake = Math.max(0, shake - dt*.18);
-  for (const rp of remotePlayers.values()) rp.flash = Math.max(0, (rp.flash || 0) - dt);
+  for (const rp of remotePlayers.values()) {
+    rp.flash = Math.max(0, (rp.flash || 0) - dt);
+    if (rp.isBot && brScene && map) rp.y = height(rp.x, rp.z);
+  }
   if (wx && wx.fx) {
     for (const p of wxParts) {
       p.y -= p.s * (wx.fx === "rain" ? dt : dt * .18);
@@ -2450,6 +2462,19 @@ function render() {
   } else {
     cam = [Math.cos(orbit)*44, 21, Math.sin(orbit)*44]; M4.lookAt(view, cam, [0,3,0], [0,1,0]);
   }
+  // أرسل للسيرفر البوتات الموجودة أمام الكاميرا ولا يحجبها حائط.
+  if (brScene && brScene.phase === "active" && wsClient && wsClient.readyState === WebSocket.OPEN && clock - brVisibilityClock > .35) {
+    brVisibilityClock = clock;
+    const visibleBots = [];
+    for (const rp of remotePlayers.values()) {
+      if (!rp.isBot || rp.dead) continue;
+      const target = [rp.x, rp.y + 1.2, rp.z];
+      const v = [target[0]-cam[0], target[1]-cam[1], target[2]-cam[2]];
+      const len = Math.hypot(v[0],v[1],v[2]) || 1;
+      if (len <= 36 && cast(cam, v.map(q => q/len), len).t >= len - .18) visibleBots.push(rp.id);
+    }
+    netSend({ type:"br_visibility", bots:visibleBots });
+  }
   gl.uniformMatrix4fv(U.uView, false, view);
   gl.uniform3fv(U.uLight, map.light); gl.uniform3fv(U.uFog, air.fog);
   gl.uniform1f(U.uStart, air.start); gl.uniform1f(U.uEnd, air.end);
@@ -2509,9 +2534,10 @@ function render() {
   }
   for (const rp of remotePlayers.values()) {
     if (rp.dead) continue;
-    draw(shadow, M4.trs(M, rp.x, rp.y+.03, rp.z), undefined, true, .42);
+    const ry = rp.isBot && brScene ? height(rp.x, rp.z) : rp.y;
+    draw(shadow, M4.trs(M, rp.x, ry+.03, rp.z), undefined, true, .42);
     const lk = rp.look || myLook();
-    drawHuman(rp.x, rp.y, rp.z, rp.yaw, rp.flash > 0 ? { ...lk, shirt:[1.6,1.4,.7], skin:[1.5,1.2,.9] } : lk, rp.walk || 0, 0, 0, rp.lean || 0);
+    drawHuman(rp.x, ry, rp.z, rp.yaw, rp.flash > 0 ? { ...lk, shirt:[1.6,1.4,.7], skin:[1.5,1.2,.9] } : lk, rp.walk || 0, 0, 0, rp.lean || 0);
   }
   for (const c of corpses) {
     draw(shadow, M4.trs(M, c.x, height(c.x, c.z)+.03, c.z), undefined, true, .42);
@@ -2802,6 +2828,7 @@ function dropSocket() {
 
 let brQueueActive = false;
 let brScene = null;
+let brVisibilityClock = 0;
 function setBRQueueText(text) { if ($("brQueueText")) $("brQueueText").textContent = text; }
 function startBattleRoyaleScene(msg = {}) {
   // Reuse the existing 3D game renderer and selected environment; do not create a second renderer.
@@ -3019,31 +3046,4 @@ choices("maps", Object.entries(MAPS).map(([k, m]) => [k, "<b>"+m.label+"</b><sma
   $("selectedMapHint").textContent = "الخريطة المختارة: " + MAPS[v].label;
 }, "pick");
 document.querySelectorAll("#maps .pick").forEach((b, i) => { b.dataset.value = Object.keys(MAPS)[i]; });
-$("confirmMapBtn").onclick = () => startWithMap(selectedMap);
-choices("modes", [["swap","يتبدل بعدو جديد"],["double","يتضاعف (×2)"]], SETTINGS.mode, v => { SETTINGS.mode = v; });
-choices("gfx", ["low","medium","high"].map(g => [g, g.toUpperCase()]), SETTINGS.gfx, v => { SETTINGS.gfx = v; resize(); });
-choices("colors", COLORS.map((c, i) => [i, "", "background:"+c[2]]), SETTINGS.colorIdx, v => { SETTINGS.colorIdx = v; }, "swatch");
-choices("accs", [["none","بدون"],["cap","قبعة"],["helmet","خوذة"],["visor","نظارة"],["antenna","سماعة"],["crown","تاج"]], SETTINGS.accessory, v => { SETTINGS.accessory = v; });
-choices("outfits", [["striker","مهاجم"],["scout","كشاف"],["armored","مدرع"]], SETTINGS.outfit, v => { SETTINGS.outfit = v; });
-const rgb = c => "background:rgb(" + c.map(v => v*255|0) + ")";
-choices("pantsSel", PANTS.map((c, i) => [i, "", rgb(c)]), SETTINGS.pants, v => { SETTINGS.pants = v; }, "swatch");
-choices("skins", SKINS.map((c, i) => [i, "", rgb(c)]), SETTINGS.skin, v => { SETTINGS.skin = v; }, "swatch");
-choices("packs", [[true,"نعم"],[false,"لا"]], SETTINGS.pack, v => { SETTINGS.pack = v; });
-choices("parachutes", [["classic","🪂 كلاسيكية"],["wing","🦅 جناح"],["neon","💠 نيون"],["gold","👑 ذهبية"]], SETTINGS.parachute || "classic", v => { SETTINGS.parachute = v; });
-$("randomBtn").onclick = () => { Sound.init(); Sound.ui(); for (const id of ["colors","pantsSel","skins","accs","outfits","packs"]) { const c = $(id).children; c[Math.random()*c.length|0].click(); } };
-for (const k of ["fov","masterVol","sfxVol","sens","sniperSens","touchSens","bright","chSize","minutes","foes","chColor","touchMode"]) {
-  $(k).value = SETTINGS[k];
-  $(k).oninput = () => { SETTINGS[k] = k === "chColor" || k === "touchMode" ? $(k).value : +$(k).value; if (k === "fov") $("fovVal").textContent = SETTINGS.fov; applyLook(); showTouch(); save(); };
-}
-$("fovVal").textContent = SETTINGS.fov;
-for (const k of ["bob","hands","showFps","radarOn","invert"]) { $(k).checked = SETTINGS[k]; $(k).onchange = () => { SETTINGS[k] = $(k).checked; applyLook(); save(); }; }
-$("nameInput").value = SETTINGS.playerName; $("nameInput").oninput = e => { SETTINGS.playerName = e.target.value.trim() || "لاعب MO7"; save(); renderRoomBar(); };
-$("nameInput").onchange = () => { if (inRoom()) netSend({ type:"profile", name:SETTINGS.playerName, look:myLook() }); };
-
-syncEntryUI(); updateCoinsUI(); renderAllShop(); buildWorld(SETTINGS.map); $("lobbyMapLabel").textContent = MAPS[SETTINGS.map].label; P.slot = 0; P.zoom = false;
-setWeather(SETTINGS.weather, true); air.fog = [...(wx.fog || map.fog)]; applyLook(); showTouch(); requestAnimationFrame(loop);
-})();
-
-</script>
-</body>
-</html>
+$("conf
