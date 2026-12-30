@@ -491,6 +491,15 @@ body.showroom-page #lobbyOverlay #drawer-shop{padding-right:55vw!important}
 #touch.mo7-editing .tb{outline:2px dashed #fde047;touch-action:none;opacity:.95}
 #touch.mo7-editing{z-index:89}
 
+#killFeed{position:fixed;left:16px;bottom:140px;z-index:13;pointer-events:none;display:flex;flex-direction:column;gap:5px;direction:ltr;align-items:flex-start}
+#killFeed div{background:rgba(8,12,20,.8);border-radius:8px;padding:5px 11px;font-size:.82rem;font-weight:900;color:#e2e8f0}
+#killFeed .k{color:#4ade80}#killFeed .v{color:#f87171}
+body.touch #killFeed{bottom:200px}
+#bigMap{position:fixed;inset:0;z-index:34;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(3,7,14,.85);color:#fde047;font-weight:900}
+#bigMap.show{display:flex}#bigMap canvas{width:min(88vw,80vh);height:min(88vw,80vh);border:2px solid #fde047;border-radius:14px;background:#141c28;cursor:crosshair}
+#bigMap button,#keyList button{font-family:inherit;font-weight:800;background:#132237;color:#fff;border:1px solid #456078;border-radius:8px;padding:6px 14px;cursor:pointer}
+#zoneInfo{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:13;pointer-events:none;display:none;background:rgba(12,30,60,.85);border:1px solid #38bdf8;border-radius:10px;padding:5px 14px;font-weight:900;font-size:.85rem;color:#bae6fd}
+#keyList{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:8px}
 </style>
 </head>
 <body>
@@ -522,6 +531,8 @@ body.showroom-page #lobbyOverlay #drawer-shop{padding-right:55vw!important}
   <div class="splashFooter"><span lang="ar" dir="rtl" style="letter-spacing:0;font-size:.95rem;color:rgba(245,210,110,.82)">لعبة طنطاوي</span><span>BUILT TO PLAY TOGETHER</span></div>
 </div>
 
+<div id="killFeed"></div><div id="zoneInfo"></div>
+<div id="bigMap"><div>الخريطة — اضغط على أي مكان لوضع علامة</div><canvas width="800" height="800"></canvas><div style="display:flex;gap:8px"><button id="mapClear" type="button">مسح العلامة</button><button id="mapClose" type="button">إغلاق</button></div></div>
 <div id="hud">
   <canvas id="radar" width="166" height="166"></canvas><div id="fpsBox"></div>
   <div id="crosshair"><span class="t"></span><span class="b"></span><span class="l"></span><span class="r"></span></div>
@@ -884,6 +895,14 @@ function attachMultiplayerHandlers() {
     let msg;
     try { msg = JSON.parse(ev.data); } catch { return; }
     if (pendingVerify && pendingVerify.onMessage) pendingVerify.onMessage(msg);
+    if (msg.type === "br_zone") { if (brScene) brZone = msg; return; }
+    if (msg.type === "br_zone_hit") {
+      if (brScene && state === "playing") {
+        P.hp = Math.max(0, P.hp - msg.dmg); P.hurt = .85; hud();
+        if (P.hp <= 0) netSend({ type:"br_zone_death" });
+      }
+      return;
+    }
     if (msg.type === "br_queue_joined") {
       brQueueActive = true;
       $("brQueuePanel").classList.add("show");
@@ -962,8 +981,7 @@ function attachMultiplayerHandlers() {
       if(crate) crate.crateItems=Array.isArray(msg.remaining)?msg.remaining:[];
       const item=brResolveItem(msg.item);
       if(item) brEquipLoot(item);
-      if(msg.empty){lootDrops=lootDrops.filter(d=>d.id!==id);mo7CloseDeathCrate();}
-      else mo7ShowDeathCrate(id,Array.isArray(msg.remaining)?msg.remaining:[]);
+      if(msg.empty) lootDrops=lootDrops.filter(d=>d.id!==id);
       hud();
       return;
     } else if (msg.type === "br_pickup_success") {
@@ -992,7 +1010,7 @@ function attachMultiplayerHandlers() {
       const rp = remotePlayers.get(msg.victimId);
       if (rp) { rp.dead = true; addCorpse(rp.x,rp.y,rp.z,rp.yaw,rp.look||myLook(),P); }
       if (msg.killerId === myNetId && !brScene) { P.elims++; P.score += 100; hud(); }
-      notify((msg.victimName || "لاعب") + " تم إقصاؤه");
+      killFeed(msg.killerName, msg.victimName);
       return;
     } else if (msg.type === "br_eliminated") {
       if (brScene && state !== "dying" && state !== "over") {
@@ -1053,7 +1071,8 @@ function attachMultiplayerHandlers() {
       if (P.hp <= 0) {
         hud();
         if (!brScene) {
-          if (wsClient && wsClient.readyState === WebSocket.OPEN) wsClient.send(JSON.stringify({ type: "mp_ko", killerId: msg.from, victimId: myNetId }));
+          killFeed((remotePlayers.get(msg.from)||{}).name, SETTINGS.playerName);
+          if (wsClient && wsClient.readyState === WebSocket.OPEN) wsClient.send(JSON.stringify({ type: "mp_ko", killerId: msg.from, victimId: myNetId, items: P.slots.filter(Boolean).map(x => x.id), pos: [P.x, P.y, P.z] }));
           $("pauseOverlay").classList.add("hidden"); $("nameModal").classList.add("hidden");
           end(true, msg.from);
         }
@@ -1061,6 +1080,12 @@ function attachMultiplayerHandlers() {
     } else if (msg.type === "mp_ko") {
       const victimId = msg.victimId || msg.from;
       const rp = remotePlayers.get(victimId);
+      if (!brScene && victimId !== myNetId && Array.isArray(msg.items) && msg.items.length && Array.isArray(msg.pos)) {
+        const id = "room_crate_" + victimId;
+        lootDrops = lootDrops.filter(d => d.id !== id);
+        lootDrops.push({ id, x:Number(msg.pos[0])||0, y:Number(msg.pos[1])||0, z:Number(msg.pos[2])||0, item:null, isCrate:true, rot:0, crateItems:msg.items.slice(0, 6).map((item, i) => ({ id:String(i), item:String(item) })) });
+      }
+      if (rp && !brScene) killFeed(msg.killerId === myNetId ? SETTINGS.playerName : (remotePlayers.get(msg.killerId)||{}).name, rp.name);
       if (rp && !rp.dead) {
         const k = msg.killerId === myNetId ? P : remotePlayers.get(msg.killerId);
         rp.dead = true;
@@ -1289,7 +1314,7 @@ function texture(base, spots, w, h) {
 const TEX = {
   forest: texture("#466e34", ["rgba(104,84,52,.45)","rgba(58,112,42,.55)","rgba(92,138,54,.4)"], 9, 9),
   desert: texture("#c99b61", ["rgba(226,188,128,.45)","rgba(162,114,64,.4)","rgba(198,150,92,.35)"], 16, 4),
-  stone: texture("#72767b", ["rgba(148,152,158,.42)","rgba(66,70,76,.48)","rgba(110,114,118,.35)"], 10, 10),
+  stone: texture("#74787c", ["rgba(148,152,158,.10)","rgba(66,70,76,.10)","rgba(110,114,118,.10)"], 4, 4),
   wood: texture("#94623c", ["rgba(56,34,18,.42)","rgba(132,88,52,.35)"], 16, 2)
 };
 
@@ -1344,6 +1369,23 @@ const chestMesh = make(b => {
   box(b, 0,.46,.38, .2,.22,.08, [1,.9,.3]);
   box(b, -.48,.48,0, .12,.68,.78, [.88,.68,.15]);
   box(b, .48,.48,0, .12,.68,.78, [.88,.68,.15]);
+});
+const chestBaseMesh = make(b => {
+  box(b, 0,.32,0, 1.1,.64,.72, [.55,.36,.16]);
+  box(b, 0,.5,.38, .2,.22,.08, [1,.9,.3]);
+  for (const x of [-.48,.48]) box(b, x,.32,0, .12,.66,.76, [.88,.68,.15]);
+});
+// أصل الغطاء عند المفصلة الخلفية
+const chestLidMesh = make(b => {
+  box(b, 0,.11,.36, 1.14,.22,.76, [.95,.76,.18]);
+  for (const x of [-.48,.48]) box(b, x,.12,.36, .12,.25,.8, [.88,.68,.15]);
+});
+const glowMesh = make(b => cyl(b, 0,0,0, 1,1,.02, 28, [1,1,1]));
+const zoneMesh = make(b => {
+  for (let i = 0; i < 72; i++) {
+    const a = i/72*Math.PI*2, d = (i+1)/72*Math.PI*2, P = (t, h) => [Math.cos(t), h, Math.sin(t)];
+    quad(b, P(a,0), P(d,0), P(d,1), P(a,1), [Math.cos(a),0,Math.sin(a)], [.2,.65,1]);
+  }
 });
 const grenadeMesh = make(b => {
   ball(b,0,0,0,.22,.24,.22,14,10,[.16,.25,.17]);
@@ -1641,13 +1683,17 @@ let HALF = 115, brBig = false;
 const BR_AXIS = [-160,-120,-80,-40,0,40,80,120,160];
 const BR_CLUSTERS = BR_AXIS.flatMap(z => BR_AXIS.map(x => [x,z]));
 const ROOM_FILL_CLUSTERS = [-80,-40,0,40,80].flatMap(z => [-80,-40,0,40,80].map(x => [x,z]));
-let clusters = [];
+let clusters = [], spawnPoints = [], chestRound = 0;
+// نفس مراكز مجمعات الماب الأصلي مع تكبير المسافات
+const SPREAD = 1.3;
+const villageCenters = fill => CLUSTERS.concat(fill.filter(([x,z]) => !CLUSTERS.some(([a,b]) => Math.hypot(a-x, b-z) < 30))).map(([x,z]) => [x*SPREAD, z*SPREAD]);
+let houseRects = [];
 const MAPS = {
   city:{ label:"أنقاض المدينة", desc:"باصات ومباني دورين واسعة وحوائط كثيرة", sky:[[.38,.36,.34],[.78,.74,.7]], fog:[.62,.6,.58], light:[.38,.84,.38], tex:"stone", wall:[.66,.5,.42], trees:55, hill:0 },
-  forest:{ label:"غابة MO7", desc:"أشجار وعشب متحرك وبيوت خشب", sky:[[.36,.52,.42],[.86,.88,.78]], fog:[.74,.78,.7], light:[.42,.85,.32], tex:"forest", wall:[.58,.46,.34], trees:140, hill:.8 },
-  desert:{ label:"صحراء MO7", desc:"رمال ونخيل وبيوت طينية", sky:[[.52,.6,.7],[.96,.82,.6]], fog:[.9,.78,.6], light:[.55,.78,.25], tex:"desert", wall:[.82,.66,.46], trees:80, hill:.8 },
-  mountain:{ label:"جبال MO7", desc:"صنوبر وأرض صخرية", sky:[[.38,.42,.48],[.82,.82,.82]], fog:[.72,.73,.74], light:[-.45,.82,.35], tex:"stone", wall:[.56,.54,.52], trees:110, hill:1.3 },
-  canyon:{ label:"وادي MO7", desc:"صخور حمراء وممرات", sky:[[.46,.38,.36],[.92,.68,.46]], fog:[.82,.62,.46], light:[.62,.72,.3], tex:"desert", wall:[.76,.52,.34], trees:65, hill:1.3 },
+  forest:{ label:"غابة MO7", desc:"أشجار وعشب متحرك وبيوت خشب", sky:[[.36,.52,.42],[.86,.88,.78]], fog:[.74,.78,.7], light:[.42,.85,.32], tex:"forest", wall:[.58,.46,.34], trees:140, hill:0 },
+  desert:{ label:"صحراء MO7", desc:"رمال ونخيل وبيوت طينية", sky:[[.52,.6,.7],[.96,.82,.6]], fog:[.9,.78,.6], light:[.55,.78,.25], tex:"desert", wall:[.82,.66,.46], trees:80, hill:0 },
+  mountain:{ label:"جبال MO7", desc:"صنوبر وأرض صخرية", sky:[[.38,.42,.48],[.82,.82,.82]], fog:[.72,.73,.74], light:[-.45,.82,.35], tex:"stone", wall:[.56,.54,.52], trees:110, hill:0 },
+  canyon:{ label:"وادي MO7", desc:"صخور حمراء وممرات", sky:[[.46,.38,.36],[.92,.68,.46]], fog:[.82,.62,.46], light:[.62,.72,.3], tex:"desert", wall:[.76,.52,.34], trees:65, hill:0 },
   industrial:{ label:"ساحة المصنع", desc:"حاويات وباصات ومستودعات", sky:[[.32,.34,.36],[.72,.7,.68]], fog:[.56,.56,.54], light:[-.35,.86,.36], tex:"stone", wall:[.46,.46,.44], trees:50, hill:0 }
 };
 const CLUSTERS = [
@@ -1660,12 +1706,7 @@ let lobbyCycleTimer = 0, lobbyCycleIndex = 0;
 let worldSeedOverride = null;
 
 function height(x, z) {
-  let h = (Math.sin(x*.03) * Math.cos(z*.03) * .7 + Math.sin(z*.038) * .35) * map.hill;
-  for (const [cx, cz] of clusters) {
-    const d = Math.max(Math.abs(x-cx) - 16, Math.abs(z-cz) - 15);
-    if (d < 9) h *= clamp(d / 9, 0, 1);
-  }
-  return h + Math.max(0, (Math.hypot(x, z) - (HALF + (HALF > 115 ? 75 : 10))) * .16);
+  return Math.max(0, (Math.hypot(x, z) - (HALF + (HALF > 150 ? 75 : 40))) * .16);
 }
 const CELL = 12, cellKey = (i, j) => i * 1000 + j;
 function rebuildGrid() {
@@ -1683,165 +1724,97 @@ function near(x, z, r, fn) {
 }
 function block(b, x, y, z, sx, sy, sz, c) { box(b, x,y,z, sx,sy,sz, c); solid(x-sx/2, y-sy/2, z-sz/2, x+sx/2, y+sy/2, z+sz/2); }
 function buildWorld(name) {
-  HALF = brBig ? 185 : 108; clusters = brBig ? CLUSTERS.concat(BR_CLUSTERS) : CLUSTERS.concat(ROOM_FILL_CLUSTERS.filter(([x,z]) => !CLUSTERS.some(([a,b]) => a === x && b === z)));
+  HALF = brBig ? 240 : 150; clusters = villageCenters(brBig ? BR_CLUSTERS : ROOM_FILL_CLUSTERS);
   map = MAPS[name] || MAPS.city; SETTINGS.map = name;
   [groundMesh, staticMesh, woodMesh, skyMesh].forEach(free);
   solids = []; grid = new Map(); chests = []; lootDrops = []; grassPatches = []; treeCanopies = [];
   const sB = builder(), wB = builder(), reserved = [];
   let seed = Number(worldSeedOverride || (room && room.worldSeed) || (brScene && brScene.worldSeed)) || (Math.floor(Math.random()*2147483646)+1); const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  let ls = 4242; const lr = () => (ls = (ls * 16807) % 2147483647) / 2147483647;
   const reserve = (x, z, hx, hz) => reserved.push([x, z, hx, hz]);
   const busy = (x, z, m) => reserved.some(q => Math.abs(x-q[0]) < q[2]+m && Math.abs(z-q[1]) < q[3]+m);
-  reserve(0, 14, 5, 5);
+  reserve(0, 7, 12, 19);
+  houseRects = [];
 
   let chestSerial = 0;
   const addChest = (x, z, y) => chests.push({ id:"chest_" + String(++chestSerial).padStart(2,"0"), x, z, y: y !== undefined ? y : height(x, z), opened:false, pending:false, rot:rnd(0,3) });
+  const candidates = [];
+  const spot = (x, z, y, rot, indoor) => candidates.push({ x, z, y, rot, indoor });
+  const busyRect = (x, z, hx, hz) => reserved.some(q => Math.abs(x-q[0]) < q[2]+hx && Math.abs(z-q[1]) < q[3]+hz);
   const crate = (x, z, h, size = 1.5) => {
     const y = height(x, z);
     block(wB, x, y+h/2, z, size, h, size, [1,.8,.5]);
     box(wB, x, y+h-.08, z, size+.06, .16, size+.06, [.55,.38,.22]);
   };
-  const house = (cx, cz, color, twoStory = false, threeStory = false) => {
-    const y = height(cx, cz), w = 17, d = 16, h = 4.8, t = .5, entrance = 4.8;
-
-    // A wall with a framed window. Window offset comes from the shared world seed,
-    // so it changes between matches but remains identical for everyone in a match.
-    const windowWall = (axis, baseX, baseZ, baseY, length, wallH, thick, offset) => {
-      const winW = Math.min(2.8, length * .34);
-      const winBottom = wallH > 4.2 ? 1.05 : .85;
-      const winTop = wallH > 4.2 ? 3.25 : 2.65;
-      const half = length / 2;
-      const off = clamp(offset, -half + winW/2 + .8, half - winW/2 - .8);
-      const leftEnd = off - winW/2;
-      const rightStart = off + winW/2;
-      const leftLen = leftEnd + half;
-      const rightLen = half - rightStart;
-      const timber = [.28,.19,.12];
-      const glass = [.12,.28,.36];
-
-      if (axis === 'x') {
-        if (leftLen > .2) block(sB, baseX-half+leftLen/2, baseY+wallH/2, baseZ, leftLen, wallH, thick, color);
-        if (rightLen > .2) block(sB, baseX+rightStart+rightLen/2, baseY+wallH/2, baseZ, rightLen, wallH, thick, color);
-        block(sB, baseX+off, baseY+winBottom/2, baseZ, winW, winBottom, thick, color);
-        block(sB, baseX+off, baseY+(winTop+wallH)/2, baseZ, winW, wallH-winTop, thick, color);
-        box(sB, baseX+off, baseY+(winBottom+winTop)/2, baseZ, winW-.14, winTop-winBottom-.14, .055, glass);
-        box(sB, baseX+off, baseY+winBottom, baseZ, winW+.16, .12, thick*1.55, timber);
-        box(sB, baseX+off, baseY+winTop, baseZ, winW+.16, .10, thick*1.45, timber);
-        for (const side of [-1,1]) box(sB, baseX+off+side*winW/2, baseY+(winBottom+winTop)/2, baseZ, .11, winTop-winBottom, thick*1.35, timber);
-        box(sB, baseX+off, baseY+(winBottom+winTop)/2, baseZ, .055, winTop-winBottom-.08, thick*1.2, timber);
-      } else {
-        if (leftLen > .2) block(sB, baseX, baseY+wallH/2, baseZ-half+leftLen/2, thick, wallH, leftLen, color);
-        if (rightLen > .2) block(sB, baseX, baseY+wallH/2, baseZ+rightStart+rightLen/2, thick, wallH, rightLen, color);
-        block(sB, baseX, baseY+winBottom/2, baseZ+off, thick, winBottom, winW, color);
-        block(sB, baseX, baseY+(winTop+wallH)/2, baseZ+off, thick, wallH-winTop, winW, color);
-        box(sB, baseX, baseY+(winBottom+winTop)/2, baseZ+off, .055, winTop-winBottom-.14, winW-.14, glass);
-        box(sB, baseX, baseY+winBottom, baseZ+off, thick*1.55, .12, winW+.16, timber);
-        box(sB, baseX, baseY+winTop, baseZ+off, thick*1.45, .10, winW+.16, timber);
-        for (const side of [-1,1]) box(sB, baseX, baseY+(winBottom+winTop)/2, baseZ+off+side*winW/2, thick*1.35, winTop-winBottom, .11, timber);
-        box(sB, baseX, baseY+(winBottom+winTop)/2, baseZ+off, thick*1.2, winTop-winBottom-.08, .055, timber);
+  const house = (cx, cz, color, floors) => {
+    const y = height(cx, cz), W = 17, D = 16, H = 4.6, T = .5, ST = .3, entrance = 4.8;
+    const ix = W/2-T, iz = D/2-T, SW = 2.8, RUN = 5, STEPS = 16;
+    const slabCol = [.78,.68,.57], timber = [.28,.19,.12], glass = [.12,.28,.36];
+    // قطعة حائط: u على طول الحائط و v للارتفاع
+    const piece = (axis, bx, bz, u0, u1, v0, v1) => {
+      if (axis === 'x') block(sB, bx+(u0+u1)/2, (v0+v1)/2, bz, u1-u0, v1-v0, T, color);
+      else block(sB, bx, (v0+v1)/2, bz+(u0+u1)/2, T, v1-v0, u1-u0, color);
+    };
+    const trim = (axis, bx, bz, u, v, su, sv, st, c) => {
+      if (axis === 'x') box(sB, bx+u, v, bz, su, sv, st, c); else box(sB, bx, v, bz+u, st, sv, su, c);
+    };
+    const wallOf = (axis, bx, bz, base, len, win) => {
+      const h = len/2;
+      if (!win) return piece(axis, bx, bz, -h, h, base, base+H);
+      // فتحة مفتوحة بدون زجاج: تقدر تشوف وتنط منها
+      const hw = 1.5, b = base+1, t = base+3.6, mid = (b+t)/2;
+      piece(axis, bx, bz, -h, -hw, base, base+H); piece(axis, bx, bz, hw, h, base, base+H);
+      piece(axis, bx, bz, -hw, hw, base, b); piece(axis, bx, bz, -hw, hw, t, base+H);
+      trim(axis, bx, bz, 0, b, hw*2+.2, .1, T+.16, timber);
+      trim(axis, bx, bz, 0, t, hw*2+.2, .1, T+.1, timber);
+      for (const k of [-1,1]) trim(axis, bx, bz, k*(hw+.04), mid, .1, t-b, T+.1, timber);
+    };
+    for (let f = 0; f < floors; f++) {
+      const base = y+f*H, back = cz-D/2+T/2, front = cz+D/2-T/2;
+      wallOf('x', cx, back, base, W, true);
+      if (f) wallOf('x', cx, front, base, W, true);
+      else {
+        for (const k of [-1,1]) block(sB, cx+k*(entrance/2+(W-entrance)/4), base+H/2, front, (W-entrance)/2, H, T, color);
+        block(sB, cx, base+H-.65, front, entrance, 1.3, T, color);
+      }
+      // لا نضع شباكاً خلف السلم
+      wallOf('z', cx-W/2+T/2, cz, base, D-T*2, !(f === 1 && floors > 2));
+      wallOf('z', cx+W/2-T/2, cz, base, D-T*2, !(f === 0 && floors > 1));
+    }
+    box(wB, cx, y+.03, cz, ix*2, .06, iz*2, [.54,.43,.33]);
+    // أرضية كاملة حتى الحوائط، مع فتحة بمقاس السلم فقط
+    const floorPlate = (topY, side) => {
+      const cy = topY-ST/2;
+      block(wB, cx-side*SW/2, cy, cz, ix*2-SW, ST, iz*2, slabCol);
+      for (const k of [-1,1]) block(wB, cx+side*(ix-SW/2), cy, cz+k*(RUN+iz)/2, SW, ST, iz-RUN, slabCol);
+    };
+    if (floors > 1) floorPlate(y+H, 1);
+    if (floors > 2) floorPlate(y+H*2, -1);
+    block(wB, cx, y+H*floors+.15, cz, W+.3, .3, D+.3, [.68,.58,.48]);
+    const stairs = (base, side, dir) => {
+      const tread = RUN*2/STEPS;
+      for (let i = 0; i < STEPS; i++) {
+        const rise = (i+1)*H/STEPS;
+        block(wB, cx+side*(ix-SW/2), base+rise/2, cz+dir*(RUN-(i+.5)*tread), SW, rise, tread, i%2 ? [.62,.42,.23] : [.55,.36,.2]);
       }
     };
-
-    // Back wall and side walls have windows at varied seeded positions.
-    windowWall('x', cx, cz-d/2+t/2, y, w, h, t, (r()-.5)*5.4);
-    for (const side of [-1,1]) {
-      windowWall('z', cx+side*(w/2-t/2), cz, y, d, h, t, (r()-.5)*4.6);
+    if (floors > 1) stairs(y, 1, 1);
+    if (floors > 2) stairs(y+H, -1, -1);
+    // أماكن التشيستات: ملاصقة للحوائط كقطعة أثاث
+    for (let f = 0; f < floors; f++) for (const ox of [-4,4]) {
+      spot(cx+ox, cz-iz+.75, y+f*H+.06, 0, true);
+      if (f) spot(cx+ox, cz+iz-.75, y+f*H+.06, Math.PI, true);
     }
-
-    // Open front entrance: intentionally no door, no door leaf, and no door collision.
-    const frontZ = cz+d/2-t/2;
-    const sideLen = (w-entrance)/2;
-    for (const side of [-1,1]) {
-      block(sB, cx+side*(entrance/2+sideLen/2), y+h/2, frontZ, sideLen, h, t, color);
-    }
-    block(sB, cx, y+h-.65, frontZ, entrance, 1.3, t, color);
-
-    // Roof/floor plate sits on the walls. Two-storey homes keep a proper stairwell opening.
-    const housePlate = (topY, color, stairOpening = false) => {
-      const hx=w/2+.275, hz=d/2+.275, thickness=.28, centerY=topY-thickness/2;
-      if (!stairOpening) {
-        block(wB,cx,centerY,cz,hx*2,thickness,hz*2,color);
-        box(wB,cx,topY+.035,cz,hx*2-.35,.07,hz*2-.35,[.54,.43,.33]);
-        return;
-      }
-      const holeX=5.2, holeHalfW=2.05, holeHalfD=7.0;
-      const leftEnd=holeX-holeHalfW, rightStart=holeX+holeHalfW;
-      const leftW=leftEnd+hx, rightW=hx-rightStart;
-      if(leftW>.2) block(wB,cx-hx+leftW/2,centerY,cz,leftW,thickness,hz*2,color);
-      if(rightW>.2) block(wB,cx+rightStart+rightW/2,centerY,cz,rightW,thickness,hz*2,color);
-      const frontD=hz-holeHalfD, backD=hz-holeHalfD;
-      if(frontD>.2) block(wB,cx+holeX,centerY,cz+holeHalfD+frontD/2,holeHalfW*2,thickness,frontD,color);
-      if(backD>.2) block(wB,cx+holeX,centerY,cz-holeHalfD-backD/2,holeHalfW*2,thickness,backD,color);
-      // Trim the stair opening without covering it.
-      box(wB,cx+holeX-holeHalfW,topY+.035,cz,.10,.07,hz*2-.25,[.54,.43,.33]);
-      box(wB,cx+holeX+holeHalfW,topY+.035,cz,.10,.07,hz*2-.25,[.54,.43,.33]);
-    };
-    housePlate(y+h+.28, [.78,.68,.57], twoStory);
-
-    const placeHouseChest = (floorY, upstairs = false) => {
-      let ox = (r()-.5) * (w-5.2);
-      let oz = (r()-.5) * (d-5.2);
-      // Keep the stairwell clear on the right-hand side of the building.
-      if (twoStory && ox > 2.6 && oz > -4.7 && oz < 6.5) ox = -3.4 + r()*1.2;
-      if (upstairs && Math.abs(ox) < 1.0 && Math.abs(oz) < 1.0) ox = -3.2;
-      addChest(cx+ox, cz+oz, floorY+.18);
-    };
-    placeHouseChest(y);
-
-    if (twoStory) {
-      // Wider, gentler stairs: more treads, smaller rise and clear walking width.
-      const steps = 16;
-      const stairX = cx+5.2;
-      const stairStartZ = cz+6.1;
-      const stairRun = 11.2;
-      for (let i = 0; i < steps; i++) {
-        const rise = h/steps;
-        const sy = y+(i+.5)*rise;
-        const sz = stairStartZ-(i+.5)*(stairRun/steps);
-        block(wB, stairX, sy, sz, 3.25, rise+.045, stairRun/steps+.12, [.62,.42,.23]);
-      }
-
-      const y2 = y+h+.28, h2 = 3.9;
-      windowWall('x', cx, cz-d/2+t/2, y2, w, h2, t, (r()-.5)*5.0);
-      windowWall('x', cx, cz+d/2-t/2, y2, w, h2, t, (r()-.5)*5.0);
-      for (const side of [-1,1]) {
-        windowWall('z', cx+side*(w/2-t/2), cz, y2, d, h2, t, (r()-.5)*4.8);
-      }
-      housePlate(y2+h2+.28, [.72,.62,.52], threeStory);
-      placeHouseChest(y2, true);
-
-      if (threeStory) {
-        const steps3=16, stairRun3=11.2;
-        for(let i=0;i<steps3;i++){
-          const rise3=h2/steps3;
-          block(wB,cx+5.2,y2+(i+.5)*rise3,cz+6.1-(i+.5)*(stairRun3/steps3),3.25,rise3+.045,stairRun3/steps3+.12,[.58,.39,.22]);
-        }
-        const y3 = y2+h2+.28, h3 = 3.7;
-        windowWall('x', cx, cz-d/2+t/2, y3, w, h3, t, (r()-.5)*5.2);
-        windowWall('x', cx, cz+d/2-t/2, y3, w, h3, t, (r()-.5)*5.2);
-        for (const side of [-1,1]) {
-          windowWall('z', cx+side*(w/2-t/2), cz, y3, d, h3, t, (r()-.5)*4.8);
-        }
-        block(wB, cx, y3+h3+.14, cz, w+.65, .28, d+.65, [.68,.58,.48]);
-        placeHouseChest(y3, true);
-      }
-    }
+    reserve(cx, cz, W/2, D/2);
+    houseRects.push([cx, cz]);
   };
-  clusters.forEach(([cx, cz]) => {
-    reserve(cx, cz, 21, 20);
-    const isTwo = TWO_STORY.some(q => q[0] === cx && q[1] === cz);
-    let placedTwo = false;
-    for (const sx of [-1,1]) for (const sz of [-1,1]) {
-      const x = cx+sx*8.8, z = cz+sz*8.2;
-      const makeTwo = isTwo && !placedTwo && sx > 0 && sz < 0;
-      if (makeTwo) placedTwo = true;
-      const makeThree = makeTwo && (Math.abs(cx) + Math.abs(cz)) % 3 === 0;
-      house(x, z, map.wall.map(v => v * (sx*sz > 0 ? 1 : .84)), makeTwo || makeThree, makeThree);
-      crate(x+sx*8.9, z+sz*2.8, 2.4);
-    }
-  });
-
+  const tiles = brBig ? [-290,0,290] : [0];
+  const everywhere = (list, fn) => tiles.forEach(ox => tiles.forEach(oz => list.forEach(([x,z,...rest]) => {
+    const px = x*SPREAD+ox*.55, pz = z*SPREAD+oz*.55;
+    if (Math.abs(px) < HALF-10 && Math.abs(pz) < HALF-10) fn(px, pz, ...rest);
+  })));
   const bus = (cx, cz, color) => {
-    if (busy(cx, cz, 5.5)) return;
+    if (busyRect(cx, cz, 2.2, 7.4)) return;
     const y = height(cx, cz), L = 14.5, fl = y+.3, glass = [.14,.16,.2], seat = [.22,.28,.34];
     block(sB, cx, y+.15, cz, 4.2, .3, L, [.22,.23,.25]);
     block(sB, cx, fl+2.95, cz, 4.2, .25, L, color);
@@ -1857,49 +1830,110 @@ function buildWorld(name) {
         block(sB, cx+i*1.38, fl+.25, z, 1.05, .5, .65, seat);
         block(sB, cx+i*1.38, fl+.82, z+.34, 1.05, .9, .16, seat);
       }
-      for (const j of [-4.4,4.4]) box(sB, cx+i*2.15, y+.55, cz+j, .4, 1.1, 1.3, [.08,.09,.1]);
+      for (const j of [-4.4,4.4]) {
+        bone(sB, [cx+i*1.9,y+.55,cz+j], [cx+i*2.35,y+.55,cz+j], .7, .7, [.06,.065,.07], 14);
+        bone(sB, [cx+i*2.35,y+.55,cz+j], [cx+i*2.38,y+.55,cz+j], .36, .32, [.75,.77,.8], 10);
+      }
+      for (const j of [-1,1]) box(sB, cx+i*1.5, y+.75, cz+j*(L/2+.02), .55, .3, .08, j < 0 ? [1,.95,.65] : [.9,.1,.08]);
     }
+    for (const j of [-1,1]) box(sB, cx, y+.3, cz+j*(L/2+.1), 4.3, .28, .2, [.7,.72,.76]);
     for (const j of [-1,1]) {
       for (const i of [-1,1]) block(sB, cx+i*1.53, fl+1.4, cz+j*(L/2-.08), 1.14, 2.85, .16, color);
       box(sB, cx, fl+2.62, cz+j*(L/2-.08), 1.92, .42, .16, color);
     }
-    addChest(cx+(r()-.5)*1.1, cz+(r()-.5)*4.0, fl);
+    spot(cx, cz, fl+.05);
     reserve(cx, cz, 4.8, L/2+3.5);
   };
-  [[14,-6,[.9,.68,.12]],[-34,4,[.78,.22,.2]],[36,14,[.26,.54,.36]],[-22,-62,[.86,.46,.18]],[24,48,[.9,.68,.12]],[-56,-14,[.3,.55,.78]],[56,-14,[.85,.6,.14]]].forEach(([x,z,c]) => bus(x,z,c));
+  everywhere([[14,-6,[.9,.68,.12]],[-34,4,[.78,.22,.2]],[36,14,[.26,.54,.36]],[-22,-62,[.86,.46,.18]],[24,48,[.9,.68,.12]],[-56,-14,[.3,.55,.78]],[56,-14,[.85,.6,.14]]], bus);
 
+  const wheel = (x, y, z, side, rad) => {
+    bone(sB, [x-side*.2,y,z], [x+side*.22,y,z], rad, rad, [.06,.065,.07], 14);
+    bone(sB, [x+side*.22,y,z], [x+side*.25,y,z], rad*.55, rad*.5, [.75,.77,.8], 10);
+  };
   const flipped = (cx, cz, color) => {
-    if (busy(cx, cz, 3.2)) return;
-    const y = height(cx, cz), tyre = [.1,.11,.13];
-    block(sB, cx, y+.36, cz, 2.1, .72, 2.6, [.45,.48,.5]);
-    block(sB, cx, y+1.17, cz, 2.5, .9, 5.2, color);
-    for (const i of [-1,1]) for (const j of [-1,1]) box(sB, cx+i*1.1, y+1.95, cz+j*1.6, .45, .7, .84, tyre);
+    if (busyRect(cx, cz, 1.5, 3.2)) return;
+    const y = height(cx, cz), glass = [.16,.3,.4], dark = [.09,.1,.11], trimC = color.map(v => v*.72);
+    solid(cx-1.25, y, cz-2.7, cx+1.25, y+1.15, cz+2.7);
+    solid(cx-1.1, y+1.15, cz-1.2, cx+1.1, y+2, cz+1.35);
+    box(sB, cx, y+.78, cz, 2.4, .66, 5.2, color);
+    box(sB, cx, y+.42, cz, 2.3, .16, 5.1, dark);
+    box(sB, cx, y+1.14, cz-1.85, 2.2, .1, 1.4, trimC);
+    box(sB, cx, y+1.14, cz+2, 2.2, .1, 1.1, trimC);
+    // الكابينة: زجاج مائل وأعمدة وسقف
+    const g = (p1,p2,p3,p4,n) => quad(sB, p1,p2,p3,p4, n, glass);
+    const P3 = (x,h,z) => [cx+x, y+h, cz+z];
+    g(P3(-1.05,1.11,-1.25), P3(1.05,1.11,-1.25), P3(.92,1.86,-.65), P3(-.92,1.86,-.65), [0,.6,-.8]);
+    g(P3(1.05,1.11,1.5), P3(-1.05,1.11,1.5), P3(-.92,1.86,1.05), P3(.92,1.86,1.05), [0,.5,.85]);
+    for (const i of [-1,1]) {
+      g(P3(i*1.05,1.11,-1.25), P3(i*1.05,1.11,1.5), P3(i*.92,1.86,1.05), P3(i*.92,1.86,-.65), [i,.2,0]);
+      box(sB, cx+i*1.0, y+1.48, cz+.15, .09, .74, .14, color);
+      box(sB, cx+i*1.23, y+1.25, cz-1.05, .22, .18, .3, color);
+      box(sB, cx+i*.8, y+.88, cz-2.62, .5, .22, .06, [1,.95,.65]);
+      box(sB, cx+i*.8, y+.88, cz+2.62, .5, .2, .06, [.9,.1,.08]);
+      for (const j of [-1,1]) wheel(cx+i*1.12, y+.48, cz+j*1.7, i, .48);
+    }
+    box(sB, cx, y+1.91, cz+.2, 1.9, .12, 1.8, color);
+    box(sB, cx, y+.82, cz-2.62, .9, .24, .06, dark);
+    for (const j of [-1,1]) box(sB, cx, y+.55, cz+j*2.66, 2.45, .24, .18, [.7,.72,.76]);
     reserve(cx, cz, 2.8, 3.8);
   };
-  [[-12,6,[.72,.22,.2]],[22,-14,[.35,.38,.42]],[-26,28,[.82,.62,.16]],[48,0,[.25,.55,.35]],[16,34,[.7,.3,.2]],[-44,-40,[.3,.4,.55]]].forEach(([x,z,c]) => flipped(x,z,c));
+  everywhere([[-12,6,[.72,.22,.2]],[22,-14,[.35,.38,.42]],[-26,28,[.82,.62,.16]],[48,0,[.25,.55,.35]],[16,34,[.7,.3,.2]],[-44,-40,[.3,.4,.55]]], flipped);
 
   const wall = (x, z, sx, sz) => {
-    if (busy(x, z, 2)) return;
+    if (busyRect(x, z, sx/2+.9, sz/2+.9) || Math.hypot(x, z-14) < 10) return;
     const y = height(x, z), h = 3.2, alongX = sx > sz;
     block(sB, x, y+h/2, z, sx, h+.6, sz, map.wall);
     reserve(x, z, sx/2+2, sz/2+2);
     if (alongX) crate(x, z+sz/2+.75, 1.4); else crate(x+sx/2+.75, z, 1.4);
   };
-  [
+  everywhere([
     [-22,-18,14,1],[-16,-4,1,14],[20,-18,1,15],[26,-10,14,1],[20,6,14,1],[-26,10,16,1],[-18,22,1,14],[-8,30,14,1],
     [58,-52,18,1],[-60,-20,1,18],[0,-6,12,1],[12,26,1,14],[-42,-14,14,1],[42,32,14,1],[-12,-48,16,1],[32,-44,1,14],
     [-86,-64,14,1],[86,-64,14,1],[-86,64,14,1],[86,64,14,1]
-  ].forEach(w => wall(...w));
+  ], wall);
 
-  // Seeded chest scatter: each match gets a different pattern shared by all its players.
-  for (let i = 0; i < 12; i++) {
-    let x = 0, z = 0, tries = 0;
-    do {
-      x = (r()*2-1) * (HALF-14);
-      z = (r()*2-1) * (HALF-14);
-      tries++;
-    } while (busy(x, z, 3.2) && tries < 24);
-    if (!busy(x, z, 2.2)) addChest(x, z, height(x, z)+.22);
+  // البيوت: مواقع غير مصطفة، متباعدة، دور أو دورين أو ثلاثة
+  const GAP = 8;
+  clusters.forEach(([cx, cz]) => {
+    for (const sx of [-1,1]) for (const sz of [-1,1]) for (let t = 0; t < 4; t++) {
+      const x = cx+sx*12.5+(lr()-.5)*9, z = cz+sz*12+(lr()-.5)*9;
+      if (Math.abs(x) > HALF-12 || Math.abs(z) > HALF-12) continue;
+      if (houseRects.some(([a,b]) => Math.abs(a-x) < 17+GAP && Math.abs(b-z) < 16+GAP) || busyRect(x, z, 10, 10)) continue;
+      const k = lr(), floors = k < .4 ? 1 : k < .72 ? 2 : 3;
+      house(x, z, map.wall.map(v => v * (sx*sz > 0 ? 1 : .84)), floors);
+      break;
+    }
+  });
+  // 3 بيوت إضافية في الباتل رويال فقط
+  for (let i = 0, extra = 0; brBig && i < 6000 && extra < 3; i++) {
+    const x = (lr()*2-1)*(HALF-14), z = (lr()*2-1)*(HALF-14);
+    if (houseRects.some(([a,b]) => Math.abs(a-x) < 17+GAP && Math.abs(b-z) < 16+GAP) || busyRect(x, z, 10, 10)) continue;
+    house(x, z, map.wall, extra+1); extra++;
+  }
+  // 6 حيطان إضافية
+  for (let i = 0, made = 0; i < 3000 && made < 6; i++) {
+    const x = (lr()*2-1)*(HALF-30), z = (lr()*2-1)*(HALF-30), turn = lr() < .5, before = solids.length;
+    wall(x, z, turn ? 1 : 14, turn ? 14 : 1);
+    if (solids.length > before) made++;
+  }
+  // حواجز وصناديق خشب في المساحات المفتوحة
+  for (let i = 0, made = 0; i < 1500 && made < (brBig ? 170 : 70); i++) {
+    const x = (lr()*2-1)*(HALF-10), z = (lr()*2-1)*(HALF-10), type = lr()*3|0, turn = lr() < .5;
+    if (busyRect(x, z, 3, 3)) continue;
+    made++;
+    const y = height(x, z);
+    if (type === 0) {
+      const sx = turn ? .8 : 3.6, sz = turn ? 3.6 : .8;
+      block(sB, x, y+.55, z, sx, 1.1, sz, [.66,.66,.63]);
+      box(sB, x, y+1.13, z, sx+.08, .1, sz+.08, [.9,.66,.12]);
+    } else if (type === 1) {
+      for (let k = 0; k < 3; k++) block(sB, x+(turn ? 0 : (k-1)*1.05), y+.3, z+(turn ? (k-1)*1.05 : 0), 1, .6, 1, [.62,.54,.36]);
+      block(sB, x, y+.85, z, 1.1, .5, 1.1, [.56,.48,.31]);
+    } else {
+      crate(x, z, 1.5);
+      crate(x+(turn ? 1.55 : 0), z+(turn ? 0 : 1.55), 1.1, 1.1);
+    }
+    reserve(x, z, 2.2, 2.2);
   }
 
   const gCount = (map.tex === "forest" ? 260 : 125) * (brBig ? 2 : 1);
@@ -1910,7 +1944,7 @@ function buildWorld(name) {
   }
 
   const leaf = [[.22,.52,.21],[.17,.42,.24],[.26,.55,.2]];
-  const treeTarget = name === "forest" ? 140 : name === "desert" ? 38 : name === "mountain" ? 58 : name === "city" ? 12 : 0;
+  const treeTarget = name === "forest" ? 220 : name === "desert" ? 90 : name === "mountain" ? 130 : name === "city" ? 110 : 60;
   for (let i = 0, made = 0, k = brBig ? 2.6 : 1; i < treeTarget*5*k && made < treeTarget*1.4*k; i++) {
     const x = (r()*210-105)*HALF/115, z = (r()*210-105)*HALF/115; if (busy(x, z, 2.2)) continue;
     made++;
@@ -1919,8 +1953,39 @@ function buildWorld(name) {
     treeCanopies.push({x,y,z,s,p:r()*6.28,palm});
   }
   staticMesh = mesh(sB); woodMesh = mesh(wB); rebuildGrid(); buildNav();
+  const clearAt = (x, z, gy, rad) => {
+    let ok = true;
+    near(x, z, rad, q => { if (q.y1 > gy+.25 && q.y0 < gy+1.9 && x > q.x0-rad && x < q.x1+rad && z > q.z0-rad && z < q.z1+rad) ok = false; });
+    return ok;
+  };
+  // نقاط ظهور اللاعبين: خارج المباني وعلى أرض خالية، موزعة على كل الماب
+  spawnPoints = [];
+  for (let gx = -HALF+8; gx <= HALF-8; gx += 7) for (let gz = -HALF+8; gz <= HALF-8; gz += 7) {
+    const x = gx+(r()-.5)*3, z = gz+(r()-.5)*3;
+    if (busy(x, z, 1.2)) continue;
+    const gy = height(x, z);
+    if (!clearAt(x, z, gy, 1.2)) continue;
+    spawnPoints.push([x, z]); spot(x, z, gy+.22);
+  }
+  // توزيع الصناديق: عشوائي لكل مباراة، متوازن بين 9 مناطق، وبدون تداخل
+  let cs = (seed + (brBig ? 0 : chestRound*7919)) % 2147483647 || 1;
+  const rc = () => (cs = (cs * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 4; i++) rc();
+  const zones = Array.from({ length:9 }, () => []);
+  const zi = v => clamp(Math.floor((v+HALF)/(HALF*2/3)), 0, 2);
+  candidates.filter(c => clearAt(c.x, c.z, c.y, .7)).forEach(c => zones[zi(c.x)*3+zi(c.z)].push(c));
+  zones.forEach(l => { for (let i = l.length-1; i > 0; i--) { const j = rc()*(i+1)|0; [l[i], l[j]] = [l[j], l[i]]; } });
+  const want = Math.min(550, Math.round(houseRects.length*1.5));
+  for (let turn = 0; chests.length < want && zones.some(l => l.length); turn++) {
+    const c = zones[turn%9].pop();
+    if (!c || chests.some(o => Math.abs(o.y-c.y) < 2 && Math.hypot(o.x-c.x, o.z-c.z) < 6)) continue;
+    // أغلب التشيستات داخل البيوت
+    if (!c.indoor && chests.filter(o => o.y < .5 && o.out).length >= want*.12) continue;
+    addChest(c.x, c.z, c.y);
+    Object.assign(chests[chests.length-1], { rot:c.rot || 0, out:!c.indoor });
+  }
   groundMesh = make(b => {
-    const n = brBig ? 104 : 68, size = brBig ? 480 : 320, st = size/n;
+    const n = brBig ? 104 : 72, size = brBig ? 660 : 440, st = size/n;
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
       const x = -size/2+i*st, z = -size/2+j*st, P = (a, c) => [a, height(a, c), c], u = p => [p[0]*.11, p[2]*.11];
       const a = P(x,z), bb = P(x,z+st), c = P(x+st,z+st), d = P(x+st,z);
@@ -1990,7 +2055,7 @@ function cast(o, d, max) {
   for (let t = 1; t < best; t += 1.5) if (o[1]+d[1]*t < height(o[0]+d[0]*t, o[2]+d[2]*t)) { best = t; n = [0,1,0]; break; }
   return { t:best, n };
 }
-const NC = 1.5, NN = 156, NO = -117;
+const NC = 1.5, NN = 208, NO = -156;
 const blockedCells = new Uint8Array(NN*NN), navDist = new Int32Array(NN*NN), queue = new Int32Array(NN*NN);
 const cellOf = v => clamp(Math.floor((v-NO)/NC), 1, NN-2);
 function buildNav() {
@@ -2050,13 +2115,67 @@ function updateAir(dt) {
   for (let i = 0; i < 3; i++) { air.fog[i] += (fog[i]-air.fog[i])*k; air.light[i] += (wx.light[i]-air.light[i])*k; air.tint[i] += (wx.tint[i]-air.tint[i])*k; }
   air.start += (wx.start-air.start)*k; air.end += (wx.end-air.end)*k;
 }
-function notify(t) { $("notif").textContent = t; $("notif").style.opacity = 1; notifT = 1.6; }
+function notify(t) { $("notif").textContent = keyText(t); $("notif").style.opacity = 1; notifT = 1.6; }
 function burst(x, y, z, color, count, speed, life = .4, size = .09) {
   for (let i = 0; i < count; i++) bits.push({ x,y,z, vx:rnd(-1,1)*speed, vy:rnd(-.3,1.2)*speed, vz:rnd(-1,1)*speed, life, max:life, color, size });
 }
+function randomSpawn() {
+  const others = [...remotePlayers.values()].filter(p => !p.dead);
+  let best = [0, 14], bestD = -1;
+  for (let i = 0; i < 25 && spawnPoints.length; i++) {
+    const c = spawnPoints[Math.random()*spawnPoints.length|0];
+    const d = others.reduce((m, p) => Math.min(m, Math.hypot(p.x-c[0], p.z-c[1])), 1e9);
+    if (d > 30) return c;
+    if (d > bestD) { bestD = d; best = c; }
+  }
+  return best;
+}
+// ---------- الأزرار القابلة للتغيير ----------
+const KEY_ACTIONS = [["KeyW","للأمام"],["KeyS","للخلف"],["KeyA","يسار"],["KeyD","يمين"],["ShiftLeft","جري"],["Space","قفز"],["KeyC","تزحلق"],["KeyQ","ميل يسار"],["KeyE","ميل يمين"],["KeyR","تلقيم"],["KeyF","التقاط / فتح"],["KeyV","فحص السلاح"],["KeyG","علامة أمامك"],["KeyM","الخريطة"],["Digit1","سلاح 1"],["Digit2","سلاح 2"],["Digit3","هيل"],["Digit4","شيلد"],["Digit5","قنبلة"]];
+const boundKey = a => (SETTINGS.keys && SETTINGS.keys[a]) || a;
+const keyName = a => boundKey(a).replace(/^Key|^Digit/, "");
+// يحول الزر المضغوط إلى الوظيفة المربوطة به
+function canon(code) {
+  const hit = KEY_ACTIONS.find(([a]) => boundKey(a) === code);
+  if (hit) return hit[0];
+  return KEY_ACTIONS.some(([a]) => a === code) ? "" : code;
+}
+const keyText = t => String(t).replace("[F]", "[" + keyName("KeyF") + "]");
+function killFeed(killer, victim) {
+  const row = document.createElement("div");
+  const k = document.createElement("span"), v = document.createElement("span");
+  k.className = "k"; k.textContent = killer || "لاعب"; v.className = "v"; v.textContent = victim || "لاعب";
+  row.append(k, document.createTextNode("  ➜  "), v); $("killFeed").append(row);
+  while ($("killFeed").children.length > 5) $("killFeed").firstChild.remove();
+  setTimeout(() => row.remove(), 6000);
+}
+let brZone = null;
+function drawBigMap() {
+  const c = $("bigMap").querySelector("canvas"), g = c.getContext("2d"), k = 400/HALF;
+  g.clearRect(0, 0, 800, 800); g.save(); g.translate(400, 400); g.scale(k, k);
+  g.fillStyle = "#6b7280"; for (const s of solids) if (s.y1-s.y0 > 1) g.fillRect(s.x0, s.z0, Math.max(1, s.x1-s.x0), Math.max(1, s.z1-s.z0));
+  g.fillStyle = "#b9856a"; for (const [x,z] of houseRects) g.fillRect(x-8.5, z-8, 17, 16);
+  if (brZone) { g.strokeStyle = "#38bdf8"; g.lineWidth = 4/k; g.beginPath(); g.arc(brZone.x, brZone.z, brZone.r, 0, 7); g.stroke(); }
+  if (mo7Waypoint) { g.fillStyle = "#f43f5e"; g.beginPath(); g.arc(mo7Waypoint.x, mo7Waypoint.z, 9/k, 0, 7); g.fill(); }
+  g.translate(P.x, P.z); g.rotate(-P.yaw); g.scale(1/k, 1/k);
+  g.fillStyle = "#fff"; g.beginPath(); g.moveTo(0, -13); g.lineTo(9, 10); g.lineTo(-9, 10); g.fill(); g.restore();
+}
+const mapOpen = () => $("bigMap").classList.contains("show");
+function toggleMap(on = !mapOpen()) {
+  if (on === mapOpen() || (on && state !== "playing")) return;
+  $("bigMap").classList.toggle("show", on);
+  if (on) { keys = {}; firing = false; mouseLook = null; zoom(false); drawBigMap(); if (document.pointerLockElement) { intentionalUnlock = true; document.exitPointerLock(); } }
+  else if (state === "playing") lock();
+}
+$("bigMap").querySelector("canvas").onclick = e => {
+  const r = e.target.getBoundingClientRect();
+  mo7Waypoint = { x:((e.clientX-r.left)/r.width*2-1)*HALF, z:((e.clientY-r.top)/r.height*2-1)*HALF }; drawBigMap();
+};
+$("mapClear").onclick = () => { mo7Waypoint = null; drawBigMap(); };
+$("mapClose").onclick = () => toggleMap(false);
 function freeSpot() {
   for (let i = 0; i < 60; i++) {
-    const a = rnd(0, Math.PI*2), d = rnd(18, 42), x = clamp(P.x+Math.cos(a)*d, -100, 100), z = clamp(P.z+Math.sin(a)*d, -100, 100), y = height(x, z);
+    const a = rnd(0, Math.PI*2), d = rnd(18, 42), x = clamp(P.x+Math.cos(a)*d, 10-HALF, HALF-10), z = clamp(P.z+Math.sin(a)*d, 10-HALF, HALF-10), y = height(x, z);
     let hit = false; near(x, z, 1, s => { if (s.y1 > y+STEP && x > s.x0-.8 && x < s.x1+.8 && z > s.z0-.8 && z < s.z1+.8) hit = true; });
     if (!hit && Math.hypot(x-P.x, z-P.z) > 14) return [x, y, z];
   }
@@ -2091,6 +2210,7 @@ function killFoe(e) {
   P.elims++; P.score += 100; SETTINGS.coins += 35; awardProgress(); updateCoinsUI(); Sound.kill();
   burst(e.x, e.y+1.1, e.z, [1,.75,.3], 16, 6.5, .45, .07);
   notify("تم القضاء على " + e.name + " (+35 عملة)");
+  killFeed(SETTINGS.playerName, e.name);
   addCorpse(e.x, e.y, e.z, e.yaw, e.look, P);
   // In Battle Royale, eliminated opponents leave collectible loot and never respawn.
   if (brScene) {
@@ -2107,6 +2227,7 @@ function reset() {
   if (typeof mo7CloseDeathCrate === "function") mo7CloseDeathCrate();
   if (deathTimer) { clearTimeout(deathTimer); deathTimer = null; }
   $("deathOverlay").classList.remove("show");
+  brZone = null; mo7Waypoint = null; $("bigMap").classList.remove("show"); $("killFeed").textContent = "";
   buildWorld(room ? room.map : SETTINGS.map); rules = DIFF[SETTINGS.diff] || DIFF.medium;
   const L = baseSlots();
   corpses = []; navT = 0; netSyncT = 0; setWeather(SETTINGS.weather, true);
@@ -2116,7 +2237,7 @@ function reset() {
     reserve:L.map(it => it ? (it.reserve || 0) : 0),
     cool:0, reload:0, recoil:0, flash:0, bob:0, zoom:false, hurt:0, shHurt:0, slide:0, sdx:0, sdz:0, vx:0, vz:0,
     lean:0, swapAnim:0, swapPrev:null });
-  if (inRoom()) { P.x = rnd(-6, 6); P.z = 14 + rnd(-3, 3); P.y = height(P.x, P.z); push(P, .45, 2); }
+  [P.x, P.z] = randomSpawn(); P.y = height(P.x, P.z); P.yaw = rnd(-Math.PI, Math.PI);
   enemies = []; shots = []; grenades = []; bits = []; holes = []; tracers = []; pending = []; nextId = 0; timeLeft = SETTINGS.minutes*60; stick.x = stick.y = 0; keys = {}; firing = false; shake = 0; emptyAlertT = 0;
   if (SETTINGS.entryMode === "bots") {
     for (let i = 0, n = +SETTINGS.foes || rules.foes; i < n; i++) spawnFoe();
@@ -2166,6 +2287,7 @@ function brEquipLoot(it) {
 function interactF() {
   if (nearDrop) {
     const d = nearDrop;
+    if (d.isCrate && !d.serverOwned) { mo7ShowDeathCrate(d.id, d.crateItems); return; }
     if (d.isCrate && brScene && d.serverOwned) {
       netSend({ type:"br_pickup", lootId:d.id });
       notify("جاري فتح صندوق أغراض اللاعب...");
@@ -2193,7 +2315,7 @@ function interactF() {
     nearChest.opened = true; Sound.chest();
     const pool = [...SG_LIST, ...HEAL_LIST, ...SHIELD_LIST, AR_LIST[1], AR_LIST[3], AR_LIST[4], AR_LIST[5], AR_LIST[8], AR_LIST[9]];
     const item = pool[Math.floor(Math.random() * pool.length)];
-    lootDrops.push({ id:"local_"+Date.now()+"_"+Math.random().toString(36).slice(2), x:nearChest.x, y:nearChest.y+.25, z:nearChest.z, item, rot:0 });
+    lootDrops.push({ id:"local_"+Date.now()+"_"+Math.random().toString(36).slice(2), x:nearChest.x, y:nearChest.y+.25, z:nearChest.z+Math.cos(nearChest.rot)*1.2, item, rot:0 });
     burst(nearChest.x, nearChest.y+.8, nearChest.z, [1,.85,.2], 16, 4.5, .5, .09);
     notify("📦 الصندوق أسقط " + item.name + " على الأرض — اضغط [F] لالتقاطه");
   }
@@ -2516,13 +2638,14 @@ function update(dt) {
   }
   nearChest = null;
   for (const c of chests) {
-    c.rot += dt*1.6;
     if (!c.opened && !c.pending && Math.hypot(c.x-P.x, c.z-P.z) < 3.0 && Math.abs(c.y-P.y) < 2.2) nearChest = c;
   }
   const hint = $("interactHint");
   if (nearDrop) { hint.textContent = nearDrop.isCrate ? "اضغط [F] لفتح صندوق أغراض اللاعب" : "اضغط [F] لالتقاط: " + (nearDrop.item ? nearDrop.item.name : "غنيمة"); hint.style.display = "block"; }
   else if (nearChest) { hint.textContent = "اضغط [F] لفتح الصندوق"; hint.style.display = "block"; }
   else hint.style.display = "none";
+  hint.textContent = keyText(hint.textContent);
+  if (mapOpen()) drawBigMap();
 
   let f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
   let s = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
@@ -2564,7 +2687,7 @@ function update(dt) {
       let dmg = rules.dmg; p.life = 0; Sound.hurt(); mo7ShowDirection(p.owner.x,p.owner.z); mo7Vibrate(18);
       if (P.shield > 0) { const take = Math.min(P.shield, dmg); P.shield -= take; dmg -= take; P.shHurt = .8; }
       if (dmg > 0) { P.hp = Math.max(0, P.hp - dmg); P.hurt = .85; }
-      if (P.hp <= 0) { p.owner.elims++; hud(); return end(true); }
+      if (P.hp <= 0) { p.owner.elims++; killFeed(p.owner.name, SETTINGS.playerName); hud(); return end(true); }
     }
     if (p.life <= 0) shots.splice(i, 1);
   }
@@ -2598,6 +2721,29 @@ function drawRadar() {
 }
 
 const proj = new Float32Array(16), view = new Float32Array(16), M = new Float32Array(16), CAM = new Float32Array(16);
+const CH = new Float32Array(16), CL = new Float32Array(16), CO = new Float32Array(16);
+function drawChest(c) {
+  if (c.opened && c.openAt === undefined) c.openAt = clock;
+  if (!c.opened) c.openAt = undefined;
+  const age = c.opened ? clock - c.openAt : 0, open = c.opened ? Math.min(1, age*3) : 0;
+  M4.trs(CH, c.x, c.y, c.z, 0, c.rot);
+  draw(chestBaseMesh, CH);
+  M4.mul(CO, CH, M4.trs(CL, 0, .64, -.36, -1.9*open));
+  draw(chestLidMesh, CO);
+  // التوهج: نبض هادئ قبل الفتح، وانفجار ضوء عند الفتح
+  const flash = c.opened ? Math.max(0, 1-age/3) : 0;
+  if (c.opened && flash <= 0) return;
+  const pulse = .5+.5*Math.sin(clock*3+c.x);
+  const gold = [1,.82,.25];
+  gl.depthMask(false);
+  for (let k = 0; k < 3; k++) {
+    const r = .75+k*.28+pulse*.08+flash*(1+k*.5);
+    draw(glowMesh, M4.trs(M, c.x, c.y+.04+k*.012, c.z, 0, 0, 0, r, 1, r), gold, true, .16+flash*.22);
+  }
+  if (flash) draw(glowMesh, M4.trs(M, c.x, c.y+.3+age*.6, c.z, 0, 0, 0, 1+age, 1, 1+age), gold, true, flash*.35);
+  draw(cube, M4.trs(M, c.x, c.y+.75, c.z, 0, c.rot, 0, 1.3, .08+flash*1.2, .9), gold, true, .12+pulse*.1+flash*.2);
+  gl.depthMask(true);
+}
 function drawTags(eye) {
   const host = $("tags"); let i = 0;
   if (eye && inRoom()) for (const rp of remotePlayers.values()) {
@@ -2732,7 +2878,7 @@ function render() {
   if (inGame) {
   for (const h of holes) draw(cube, M4.trs(M, h.x, h.y, h.z, 0,0,0, h.sx, h.sy, h.sz), [.07,.06,.05], true);
   for (const g of grenades) draw(grenadeMesh,M4.trs(M,g.x,g.y,g.z,g.rot*.18,g.rot,g.rot*.12,.82,.82,.82),[1,1,1],false);
-  for (const c of chests) if (!c.opened) draw(chestMesh, M4.trs(M, c.x, c.y + Math.sin(c.rot)*.08, c.z, 0, c.rot), [1.1,1.02,.9]);
+  for (const c of chests) if (Math.hypot(c.x-cam[0], c.z-cam[2]) < 110) drawChest(c);
   for (const d of lootDrops) {
     if (d.isCrate) draw(chestMesh,M4.trs(M,d.x,d.y+.12+Math.sin(d.rot)*.035,d.z,0,d.rot),[1.2,.82,.52]);
     else if (d.item) draw(getItemMesh(d.item), M4.trs(M, d.x, d.y + .45 + Math.sin(d.rot)*.12, d.z, 0, d.rot, 0, 1.4, 1.4, 1.4), d.item.color || [1,1,1], true, .95);
@@ -2775,6 +2921,12 @@ function render() {
     const isRain = wx.fx === "rain";
     for (const p of wxParts) draw(cube, M4.trs(M, cam[0]+p.x, cam[1]-4+p.y, cam[2]+p.z, 0, 0, isRain?0:.4, isRain?.02:.09, isRain?.65:.09, isRain?.02:.09), isRain?[.7,.85,1]:[.9,.74,.45], true, isRain?.55:.45);
   }
+  }
+  if (inGame) {
+    gl.depthMask(false);
+    if (brScene && brZone) draw(zoneMesh, M4.trs(M, brZone.x, 0, brZone.z, 0,0,0, brZone.r, 60, brZone.r), [1,1,1], true, .28);
+    if (mo7Waypoint) draw(cube, M4.trs(M, mo7Waypoint.x, 25, mo7Waypoint.z, 0,0,0, .7, 50, .7), [1,.25,.35], true, .45);
+    gl.depthMask(true);
   }
   drawTags(state === "playing" ? cam : null);
   if (!inGame) return;
@@ -2830,21 +2982,26 @@ document.addEventListener("pointerlockchange", () => {
 });
 addEventListener("blur", () => { if (!(inRoom() || brScene)) pause(); });
 addEventListener("keydown", e => {
+  if (e.code === "Escape" && mapOpen()) return toggleMap(false);
+  if (e.code === "Escape" && mo7OpenCrateId !== null) return mo7CloseDeathCrate();
   if (e.code === "Escape") { if (state === "playing") pause(); else if (state === "paused") resume(); return; }
   if (state !== "playing") return;
-  e.preventDefault(); keys[e.code] = true;
-  const n = /^(Digit|Numpad)([1-5])$/.exec(e.code); if (n) switchSlot(n[2]-1);
-  if (e.code === "KeyQ" || e.code === "KeyE") Sound.lean();
-  if (e.code === "KeyR") reload();
-  if (e.code === "KeyF") interactF();
-  if (e.code === "Space" && brScene && brScene.phase === "bus") {
+  e.preventDefault(); const code = canon(e.code);
+  if (code === "KeyM") { if (!e.repeat) toggleMap(); return; }
+  if (mapOpen()) return;
+  keys[code] = true;
+  const n = /^(Digit|Numpad)([1-5])$/.exec(code); if (n) switchSlot(n[2]-1);
+  if (code === "KeyQ" || code === "KeyE") Sound.lean();
+  if (code === "KeyR") reload();
+  if (code === "KeyF") interactF();
+  if (code === "Space" && brScene && brScene.phase === "bus") {
     brJump();
-  } else if (e.code === "Space" && P.ground) {
+  } else if (code === "Space" && P.ground) {
     P.vy = 9.2; P.ground = false; P.slide = 0; Sound.jump();
   }
-  if (e.code === "KeyC" && P.ground && P.slide <= 0) { const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw); P.sdx = -sy; P.sdz = -cy; P.slide = .72; Sound.slide(); }
+  if (code === "KeyC" && P.ground && P.slide <= 0) { const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw); P.sdx = -sy; P.sdz = -cy; P.slide = .72; Sound.slide(); }
 });
-addEventListener("keyup", e => { keys[e.code] = false; });
+addEventListener("keyup", e => { keys[canon(e.code)] = false; });
 addEventListener("mousemove", e => {
   if (state !== "playing") return;
   const locked = document.pointerLockElement === canvas; if (!locked && !mouseLook) return;
@@ -2858,7 +3015,11 @@ addEventListener("mousemove", e => {
 canvas.addEventListener("mousedown", e => {
   if (state !== "playing" || touchOn()) return;
   Sound.init(); if (document.pointerLockElement !== canvas) { mouseLook = { x:e.clientX, y:e.clientY }; lock(); }
-  if (e.button === 0) { firing = true; useAction(); }
+  if (e.button === 0) {
+    const c = lootDrops.find(d => d.isCrate && Math.hypot(d.x-P.x, d.z-P.z) < 2.8 && Math.abs(d.y-P.y) < 2.8);
+    if (c) { nearDrop = c; interactF(); return; }
+    firing = true; useAction();
+  }
   if (e.button === 2) zoom(true);
 });
 addEventListener("mouseup", e => { if (e.button === 0) firing = false; if (e.button === 2 && state === "playing") zoom(false); if (e.button === 0 && document.pointerLockElement !== canvas) mouseLook = null; });
@@ -3038,7 +3199,7 @@ function rematch() {
     return joinBattleRoyaleQueue();
   }
   if (SETTINGS.entryMode === "bots") return startWithMap(SETTINGS.map);
-  if (inRoom() && wsClient && wsClient.readyState === WebSocket.OPEN) { Sound.init(); enterMatch(); notify("إعادة المباراة في نفس الغرفة"); }
+  if (inRoom() && wsClient && wsClient.readyState === WebSocket.OPEN) { Sound.init(); chestRound++; enterMatch(); notify("إعادة المباراة في نفس الغرفة"); }
   else { leaveRoom(); setRoomErr("خرجت من الغرفة، ادخل تاني."); }
 }
 function dropSocket() {
@@ -3058,7 +3219,7 @@ function startBattleRoyaleScene(msg = {}) {
   room = null; // Battle Royale is a separate server match, not a room match.
   brBig = true; enterMatch(); brBig = false;
   const busPath=(msg.mapData&&msg.mapData.bus)||{};
-  const busStart=busPath.start||{x:-155,z:-125}, busEnd=busPath.end||{x:155,z:125};
+  const busStart=busPath.start||{x:-200,z:-165}, busEnd=busPath.end||{x:200,z:165};
   brScene = { phase:"bus", t:0, landed:false, matchId:msg.matchId || "", worldSeed:Number(msg.worldSeed)||null, startX:Number(busStart.x), startZ:Number(busStart.z), endX:Number(busEnd.x), endZ:Number(busEnd.z) };
   document.body.classList.add("battleroyale");
   P.x = brScene.startX; P.z = brScene.startZ; P.y = 42;
@@ -3152,7 +3313,7 @@ async function startWithMap(chosenMap) {
   $("mapPickerModal").classList.add("hidden");
   const mode = SETTINGS.entryMode || "random";
   let code = cleanCode($("roomCodeInput").value);
-  if (mode === "bots") { dropSocket(); save(); syncEntryUI(); enterMatch(); return; }
+  if (mode === "bots") { worldSeedOverride = null; dropSocket(); save(); syncEntryUI(); enterMatch(); return; }
   const payload = { type:"join", mode, name:SETTINGS.playerName, look:myLook(), map:SETTINGS.map };
   if (mode === "join") payload.code = code;
   if (mode === "create") { payload.visibility = createVis || "private"; if (payload.visibility === "private") payload.code = code.length < 4 ? makeRoomCode() : code; }
@@ -3168,6 +3329,7 @@ async function startWithMap(chosenMap) {
   finally { isStartingMatch = false; }
 }
 function menu() {
+  worldSeedOverride = null; mo7CloseDeathCrate();
   brScene = null;
   spectateTargetId = null;
   if (deathTimer) { clearTimeout(deathTimer); deathTimer = null; }
@@ -3312,12 +3474,17 @@ const mo7ReloadFill = $("mo7ReloadFill"), mo7ReloadLabel = $("mo7ReloadLabel");
 const mo7DamageNumbers = $("mo7DamageNumbers"), mo7InspectToast = $("mo7InspectToast");
 const mo7LoadTip = $("mo7LoadTip");
 let mo7OpenCrateId=null;
-function mo7CloseDeathCrate(){mo7OpenCrateId=null;const o=$("mo7CrateOverlay");if(o){o.classList.remove("show");o.setAttribute("aria-hidden","true");}}
+function mo7CloseDeathCrate(){const was=mo7OpenCrateId!==null;mo7OpenCrateId=null;const o=$("mo7CrateOverlay");if(o){o.classList.remove("show");o.setAttribute("aria-hidden","true");}if(was&&state==="playing")lock();}
 function mo7ShowDeathCrate(id,items){
   mo7OpenCrateId=String(id||"");const overlay=$("mo7CrateOverlay"),host=$("mo7CrateItems"),caption=$("mo7CrateCaption");if(!overlay||!host)return;
   host.textContent="";const list=Array.isArray(items)?items:[];caption.textContent=list.length?"اختر الغرض الذي تريد جمعه":"الصندوق فارغ — تم جمع كل الأغراض";
-  list.forEach(entry=>{const b=document.createElement("button");b.type="button";b.className="mo7-crate-item";const item=brResolveItem(entry.item);b.textContent=item?item.name:String(entry.item||"غرض");b.onclick=()=>{b.disabled=true;netSend({type:"br_crate_take",lootId:mo7OpenCrateId,itemId:String(entry.id||"")});};host.appendChild(b);});
+  list.forEach(entry=>{const b=document.createElement("button");b.type="button";b.className="mo7-crate-item";const item=brResolveItem(entry.item);b.textContent=item?item.name:String(entry.item||"غرض");b.onclick=()=>{b.disabled=true;const d=lootDrops.find(x=>x.id===mo7OpenCrateId);
+      if(d&&!d.serverOwned){brEquipLoot(item);lootDrops=lootDrops.filter(x=>x!==d);}
+      else netSend({type:"br_crate_take",lootId:mo7OpenCrateId,itemId:String(entry.id||"")});
+      mo7CloseDeathCrate();};host.appendChild(b);});
   overlay.classList.add("show");overlay.setAttribute("aria-hidden","false");
+  firing=false;mouseLook=null;zoom(false);
+  if(document.pointerLockElement){intentionalUnlock=true;document.exitPointerLock();}
 }
 if($("mo7CrateClose")) $("mo7CrateClose").onclick=mo7CloseDeathCrate;
 if($("mo7CrateOverlay")) $("mo7CrateOverlay").addEventListener("click",e=>{if(e.target.id==="mo7CrateOverlay")mo7CloseDeathCrate();});
@@ -3362,6 +3529,13 @@ function mo7Inspect() {
   P.inspectTimer=1.1;
 }
 function mo7UpdateExtra(dt) {
+  const zi = $("zoneInfo"), showZone = !!(brScene && brZone && state === "playing");
+  zi.style.display = showZone ? "block" : "none";
+  if (showZone) {
+    const out = Math.hypot(P.x-brZone.x, P.z-brZone.z) > brZone.r;
+    zi.textContent = (out ? "⚠️ أنت خارج الزون! " : "🔵 الزون ") + (brZone.shrinking ? "يضيق الآن" : brZone.next > 0 ? "يضيق بعد " + brZone.next + " ث" : "الدائرة الأخيرة");
+  }
+  if (state !== "playing" && mapOpen()) $("bigMap").classList.remove("show");
   if(P.inspectTimer>0) P.inspectTimer=Math.max(0,P.inspectTimer-dt);
   if (mo7HitFlashTimer>0) {mo7HitFlashTimer-=dt;if(mo7HitFlashTimer<=0)mo7HitFlash.style.opacity="0";}
   if (state==="playing" && P.reload>0) {
@@ -3415,6 +3589,37 @@ if(mo7SettingsHost&&!$("mo7ExtraSettings")){
   $("mo7EditControls").onclick=()=>{mo7ToggleControlEdit();};
 }
 
+if (mo7SettingsHost) {
+  const box2 = document.createElement("div"); box2.className = "mo7-tool-panel";
+  box2.innerHTML = '<h3 style="color:#fde047">⌨️ أزرار اللعب (اضغط على الوظيفة ثم الزر الجديد)</h3><div id="keyList"></div><button id="keyReset" type="button" style="margin-top:8px">استرجاع الافتراضي</button>';
+  mo7SettingsHost.appendChild(box2);
+  let waiting = null;
+  const paint = () => {
+    $("keyList").textContent = "";
+    KEY_ACTIONS.forEach(([a, label]) => {
+      const b = document.createElement("button"); b.type = "button";
+      b.textContent = label + ": " + (waiting === a ? "…" : keyName(a));
+      b.onclick = () => { waiting = a; b.blur(); paint(); };
+      $("keyList").append(b);
+    });
+    const lean = $("boostStatus"); if (lean) lean.textContent = "↔️ ميلان الرأس: " + keyName("KeyQ") + " يسار / " + keyName("KeyE") + " يمين";
+    const jump = $("busJumpBtn").querySelector("small"); if (jump) jump.textContent = keyName("Space").toUpperCase();
+  };
+  addEventListener("keydown", e => {
+    if (!waiting) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (e.code !== "Escape") {
+      SETTINGS.keys = Object.assign({}, SETTINGS.keys);
+      const other = KEY_ACTIONS.find(([a]) => a !== waiting && boundKey(a) === e.code);
+      if (other) SETTINGS.keys[other[0]] = boundKey(waiting);
+      SETTINGS.keys[waiting] = e.code; save();
+    }
+    waiting = null; paint();
+  }, true);
+  $("keyReset").onclick = () => { SETTINGS.keys = {}; waiting = null; save(); paint(); };
+  paint();
+}
+
 // Add inspect action to mobile controls; this is a separate action, not a quick weapon swap.
 const mo7Touch=$("touch");
 if(mo7Touch&&!mo7Touch.querySelector('[data-act="inspect"]')){
@@ -3455,8 +3660,9 @@ updateFoe=function(e,dt){mo7OriginalUpdateFoe(e,dt);};
 const mo7UpdateStart=scopedNoop=>scopedNoop;
 document.addEventListener("keydown",e=>{
   if(e.repeat||e.target.matches("input,textarea,select"))return;
-  if(e.code==="KeyV"){mo7Inspect();e.preventDefault();}
-  if(e.code==="KeyG"&&state==="playing"){
+  const code=canon(e.code);
+  if(code==="KeyV"){mo7Inspect();e.preventDefault();}
+  if(code==="KeyG"&&state==="playing"){
     const f=aim();mo7Waypoint={x:P.x+f[0]*24,z:P.z+f[2]*24};
     const c=$("radar");if(c){c.style.filter="drop-shadow(0 0 8px #facc15)";setTimeout(()=>c.style.filter="",500);}
     notify("📍 تم وضع علامة على الخريطة أمامك");
