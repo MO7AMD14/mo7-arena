@@ -44,15 +44,10 @@ html,body{width:100%;height:100%;overflow:hidden;background:#07090e;color:#f4f4f
 #damageFlash{background:radial-gradient(circle,transparent 48%,rgba(220,38,38,.78))}
 #shieldFlash{background:radial-gradient(circle,transparent 48%,rgba(56,189,248,.65))}
 #slideVignette{background:radial-gradient(circle,transparent 58%,rgba(255,255,255,.2))}
-#deathOverlay{position:fixed;inset:0;z-index:30;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(circle,rgba(0,0,0,.18) 28%,rgba(0,0,0,.92) 85%);opacity:0;transition:opacity .8s ease;pointer-events:auto}
+#deathOverlay{position:fixed;inset:0;z-index:30;display:none;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle,rgba(0,0,0,.18) 28%,rgba(0,0,0,.92) 85%);opacity:0;transition:opacity .8s ease;pointer-events:none}
 #deathOverlay.show{display:flex;opacity:1}
 #deathText{font-size:clamp(3.2rem,10vw,6.5rem);font-weight:900;letter-spacing:6px;color:#ff2a2a;text-shadow:0 0 18px #ff1a1a,0 0 42px #ff0000,0 0 80px rgba(255,0,0,.8);direction:ltr;animation:pulseRed 1.4s infinite alternate}
 @keyframes pulseRed{from{text-shadow:0 0 14px #ff1a1a,0 0 32px #ff0000}to{text-shadow:0 0 28px #ff3b3b,0 0 65px #ff0000,0 0 100px rgba(255,30,30,.9)}}
-#deathWeaponLabel{color:#f5d36c;font-weight:800;font-size:18px}
-.deathActions{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;padding:12px}
-.deathActions button{border:1px solid rgba(255,255,255,.2);border-radius:10px;padding:14px 20px;background:#172233;color:#fff;font-weight:900;cursor:pointer}
-.deathActions button:first-child{background:#b27a20;color:#fff}
-.deathActions button:hover{filter:brightness(1.2)}
 
 /* Royal / Luxury Minimal Entry ("ابدأ اللعبة" only) */
 #splashScreen{position:fixed;inset:0;z-index:45;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 48%,rgba(12,16,28,.08),rgba(4,6,12,.52));pointer-events:auto;transition:opacity .35s ease}
@@ -445,14 +440,6 @@ body.showroom-page #lobbyOverlay #drawer-shop{padding-right:55vw!important}
 #busJumpBtn{display:none;position:fixed;left:50%;bottom:22%;transform:translateX(-50%);z-index:13;padding:14px 30px;border-radius:99px;border:2px solid #fde047;background:#f59e0b;color:#111;font-family:inherit;font-weight:900;font-size:1.1rem;cursor:pointer;white-space:nowrap}
 #busJumpBtn small{display:block;font-size:.7rem;direction:ltr}
 </style>
-<style id="mo7-enhancement-styles">
-.shopItemCard{min-height:150px!important;padding:16px!important;display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:8px!important;border-radius:16px!important;border:1px solid rgba(255,255,255,.13)!important;background:linear-gradient(145deg,rgba(31,39,53,.96),rgba(13,17,25,.98))!important;text-align:right!important}
-.shopItemCard b{font-size:17px!important;font-weight:900!important}
-.shopItemCard small{font-size:12px!important;line-height:1.55!important}
-.shopItemIcon{font-size:30px;display:block;line-height:1.1}
-.shopItemCard .meter{width:100%}
-.shopItemCard.active{outline:2px solid #e8b84e!important;box-shadow:0 0 22px rgba(232,184,78,.18)!important}
-</style>
 </head>
 <body>
 <canvas id="glCanvas"></canvas>
@@ -460,15 +447,7 @@ body.showroom-page #lobbyOverlay #drawer-shop{padding-right:55vw!important}
 <div id="shieldFlash" class="fx"></div>
 <div id="slideVignette" class="fx"></div>
 <div id="scopeOverlay"><div class="ring"></div><div class="lineH"></div><div class="lineV"></div><div class="dot"></div></div>
-<div id="deathOverlay">
-  <div id="deathText">GAME OVER</div>
-  <div id="deathWeaponLabel">تمت تصفيتك</div>
-  <div class="deathActions">
-    <button id="deathSearchBtn">بحث عن باتل رويال جديد</button>
-    <button id="deathShopBtn">المتجر والعتاد</button>
-    <button id="deathExitBtn">الخروج</button>
-  </div>
-</div>
+<div id="deathOverlay"><div id="deathText">GAME OVER</div></div>
 <div id="flash" class="fx"></div>
 
 <!-- Luxury Minimal Entry Screen -->
@@ -845,7 +824,7 @@ function attachMultiplayerHandlers() {
     } else if (msg.type === "br_queue") {
       brQueueActive = true;
       $("brQueuePanel").classList.add("show");
-      setBRQueueText("اللاعبون المنتظرون: " + (msg.players || 0) + " / " + (msg.maxPlayers || 15) + " • " + (msg.countdown > 0 ? "بدء البحث خلال " + msg.countdown + " ثانية" : "في انتظار لاعبين"));
+      setBRQueueText("اللاعبون المنتظرون: " + (msg.players || 0) + " / " + (msg.maxPlayers || 12) + " • " + (msg.countdown > 0 ? "بدء البحث خلال " + msg.countdown + " ثانية" : "في انتظار لاعبين"));
       return;
     } else if (msg.type === "br_match_found") {
       brQueueActive = false;
@@ -856,8 +835,6 @@ function attachMultiplayerHandlers() {
       (msg.players || []).forEach(p => {
         if (p.id && p.id !== myNetId) remotePlayers.set(p.id, netPlayer(p));
       });
-      brAliveCount = (msg.players || []).length;
-      brZoneRadius = 190; brPendingDrops = []; brKillFeed = [];
       startBattleRoyaleScene(msg);
       hud();
       notify("تم العثور على مباراة باتل رويال! استعد للانطلاق.");
@@ -871,35 +848,67 @@ function attachMultiplayerHandlers() {
       $("brQueuePanel").classList.add("show");
       setBRQueueText(msg.message || "حدث خطأ في باتل رويال");
       return;
-    } else if (msg.type === "br_alive_count") {
-      brAliveCount = Number(msg.alive) || 0;
-      if ($("enemyVal")) $("enemyVal").textContent = brAliveCount;
-      return;
-    } else if (msg.type === "br_player_eliminated") {
-      const line = (msg.killerName || "لاعب") + " قضى على " + (msg.victimName || "لاعب") + " • " + (msg.weapon || "سلاح");
-      brKillFeed.unshift(line); brKillFeed = brKillFeed.slice(0,4);
-      notify(line);
-      if (Number.isFinite(Number(msg.alive))) { brAliveCount = Number(msg.alive); if ($("enemyVal")) $("enemyVal").textContent = brAliveCount; }
-      return;
-    } else if (msg.type === "br_state") {
-      if (msg.id && msg.id !== myNetId) {
-        let rp = remotePlayers.get(msg.id);
-        if (!rp) { rp = netPlayer({id:msg.id,name:"بوت"}); remotePlayers.set(msg.id,rp); }
-        if (msg.position) Object.assign(rp,{x:msg.position.x||0,z:msg.position.z||0,y:0,walk:1,dead:false});
-        if (Number.isFinite(msg.rotation)) rp.yaw=msg.rotation;
-      }
-      return;
-    } else if (msg.type === "br_zone") {
-      brZoneRadius = Number(msg.radius) || brZoneRadius;
-      return;
-    } else if (msg.type === "br_player_loot_drop") {
-      // Loot payload is retained for pickup sync in the BR scene.
-      brPendingDrops.push(msg);
-      return;
     } else if (msg.type === "br_match_end") {
       brQueueActive = false;
       $("brQueuePanel").classList.add("show");
       setBRQueueText(msg.won ? "مبروك! أنت الفائز • XP: " + (msg.xp || 0) : "انتهت المباراة • القتلات: " + (msg.kills || 0) + " • XP: " + (msg.xp || 0));
+      return;
+    } else if (msg.type === "br_loot_sync") {
+      // Server-owned loot is authoritative in Battle Royale.
+      if (brScene && Array.isArray(msg.loot)) {
+        lootDrops = msg.loot.filter(x => x && !x.taken && x.type !== "chest").map(x => ({ id:String(x.id), x:Number(x.x)||0, y:Number(x.y)||height(Number(x.x)||0,Number(x.z)||0)+.25, z:Number(x.z)||0, item:brResolveItem(x.item), rot:0, serverOwned:true }));
+        chests.forEach(c => { const v = msg.loot.find(x => x && x.id === c.id); if (v) c.opened = !!v.taken; });
+      }
+      return;
+    } else if (msg.type === "br_loot_spawn") {
+      if (brScene && msg.loot && msg.loot.id) {
+        const l = msg.loot;
+        if (!lootDrops.some(d => d.id === String(l.id))) lootDrops.push({ id:String(l.id), x:Number(l.x)||0, y:Number(l.y)||height(Number(l.x)||0,Number(l.z)||0)+.25, z:Number(l.z)||0, item:brResolveItem(l.item), rot:0, serverOwned:true });
+      }
+      return;
+    } else if (msg.type === "br_pickup_success") {
+      if (brScene) {
+        const item = brResolveItem(msg.item);
+        if (item) brEquipLoot(item);
+        const id = String(msg.lootId || "");
+        lootDrops = lootDrops.filter(d => d.id !== id);
+        const chest = chests.find(c => c.id === id); if (chest) { chest.opened = true; chest.pending = false; }
+        if (Array.isArray(msg.inventory)) netSend({ type:"br_inventory", items:msg.inventory, weapon:msg.item || "" });
+        notify(item ? "التقطت " + item.name : "تم التقاط الغنيمة");
+        hud();
+      }
+      return;
+    } else if (msg.type === "br_pickup_failed") {
+      const id = String(msg.lootId || "");
+      const chest = chests.find(c => c.id === id); if (chest) chest.pending = false;
+      notify(msg.message || "تعذر التقاط الغنيمة");
+      return;
+    } else if (msg.type === "br_loot_taken") {
+      const id = String(msg.lootId || "");
+      lootDrops = lootDrops.filter(d => d.id !== id);
+      const chest = chests.find(c => c.id === id); if (chest) { chest.opened = true; chest.pending = false; }
+      return;
+    } else if (msg.type === "br_player_eliminated") {
+      const rp = remotePlayers.get(msg.victimId);
+      if (rp) { rp.dead = true; addCorpse(rp.x,rp.y,rp.z,rp.yaw,rp.look||myLook(),P); }
+      if (msg.killerId === myNetId) { P.elims++; P.score += 100; hud(); }
+      notify((msg.victimName || "لاعب") + " تم إقصاؤه");
+      return;
+    } else if (msg.type === "br_eliminated") {
+      if (brScene) {
+        brScene.phase = "ended";
+        notify("تم إقصاؤك من باتل رويال");
+        end(true, msg.killerId);
+      }
+      return;
+    } else if (msg.type === "br_kill_confirmed") {
+      P.elims = Number(msg.kills)||P.elims; P.score += 100; hud();
+      notify("إقصاء مؤكد! إجمالي الإقصاءات: " + P.elims);
+      return;
+    } else if (msg.type === "br_state" && msg.id !== myNetId) {
+      const rp = remotePlayers.get(msg.id);
+      const pos = msg.position || {};
+      if (rp && Number.isFinite(Number(pos.x)) && Number.isFinite(Number(pos.z))) Object.assign(rp,{x:Number(pos.x),z:Number(pos.z),y:Number(pos.y)||rp.y||0,dead:false});
       return;
     } else if (msg.type === "joined") {
       myNetId = msg.id;
@@ -1036,12 +1045,6 @@ const AR_LIST = [
   { id:"atlas_lmg", cat:"ar", price:470, name:"Atlas LMG", desc:"رشاش دعم ثقيل بخزنة كبيرة", sound:"heavy", mag:85, reserve:255, rate:.095, reload:2.9, dmg:26, pellets:1, spread:.023, range:145, kick:.054, muzzle:-1.0, color:[.8,.72,.42], auto:true, model:"lmg_belt" },
   { id:"falcon_burst", cat:"ar", price:410, name:"Falcon Burst", desc:"بندقية تكتيكية بثلاث طلقات متتابعة", sound:"falcon", mag:27, reserve:162, rate:.19, reload:1.65, dmg:29, pellets:1, spread:.008, range:165, kick:.06, muzzle:-.88, color:[.35,.72,1], auto:false, model:"falcon_burst" },
   { id:"ranger_carbine", cat:"ar", price:360, name:"Ranger Carbine", desc:"كاربين خفيف سريع للحركة", sound:"smg", mag:32, reserve:192, rate:.085, reload:1.35, dmg:23, pellets:1, spread:.014, range:125, kick:.035, muzzle:-.72, color:[.45,1,.65], auto:true, model:"ranger_carbine" }
-  ,{ id:"aug", cat:"ar", price:360, name:"AUG سترايك", desc:"بندقية هجومية دقيقة مع منظار متوسط", sound:"falcon", mag:30, reserve:180, rate:.105, reload:1.45, dmg:29, pellets:1, spread:.007, range:165, kick:.045, muzzle:-.92, color:[.5,.9,.7], auto:true, model:"m4" }
-  ,{ id:"famas", cat:"ar", price:310, name:"FAMAS رشقات", desc:"بندقية رشقات سريعة ومتوازنة", sound:"falcon", mag:27, reserve:162, rate:.14, reload:1.4, dmg:27, pellets:1, spread:.012, range:135, kick:.055, muzzle:-.9, color:[.9,.8,.4], auto:false, model:"scar" }
-  ,{ id:"g36", cat:"ar", price:330, name:"G36 كوماندو", desc:"ثبات جيد وضرر متوسط", sound:"falcon", mag:36, reserve:180, rate:.105, reload:1.35, dmg:26, pellets:1, spread:.009, range:145, kick:.04, muzzle:-.9, color:[.7,.8,.55], auto:true, model:"m4" }
-  ,{ id:"vector", cat:"ar", price:280, name:"Vector فايبر", desc:"معدل إطلاق مرتفع للمواجهات القريبة", sound:"smg", mag:40, reserve:240, rate:.052, reload:1.25, dmg:15, pellets:1, spread:.026, range:85, kick:.025, muzzle:-.65, color:[.4,.85,1], auto:true, model:"smg" }
-  ,{ id:"marksman", cat:"ar", price:390, name:"ماركسمان DMR", desc:"طلقات دقيقة وضرر مرتفع", sound:"falcon", mag:12, reserve:72, rate:.28, reload:1.7, dmg:58, pellets:1, spread:.003, range:210, kick:.095, muzzle:-.1, color:[1,.82,.5], auto:false, scope:true, model:"sniper" }
-
 ];
 const SG_LIST = [
   { id:"pump", cat:"sg", price:230, name:"بامب شوتجن", desc:"قريب: دمج خرافي • بعيد: ضعيف", sound:"shotgun", mag:5, reserve:30, rate:.75, reload:1.5, dmg:14, pellets:8, spread:.085, range:38, kick:.19, muzzle:-.72, color:[1,.5,.18], shotgun:true, model:"sg_pump" },
@@ -1488,19 +1491,11 @@ function drawHuman(x, y, z, yaw, look, walk = 0, fall = 0, roll = 0, lean = 0, i
     draw(H.leg, R2, lk.pants); draw(H.boot, R2);
   }
 }
-const myLook = () => ({ shirt:COLORS[SETTINGS.colorIdx][1], pants:PANTS[SETTINGS.pants], skin:SKINS[SETTINGS.skin], hat:SETTINGS.accessory, outfit:SETTINGS.outfit, pack:SETTINGS.pack, parachute:SETTINGS.parachute || "classic" });
+const myLook = () => ({ shirt:COLORS[SETTINGS.colorIdx][1], pants:PANTS[SETTINGS.pants], skin:SKINS[SETTINGS.skin], hat:SETTINGS.accessory, outfit:SETTINGS.outfit, pack:SETTINGS.pack });
 const flameMesh = make(b => { box(b,0,0,0, .24,.04,.2, [1,.5,.1]); box(b,0,0,0, .04,.24,.2, [1,.6,.15]); box(b,0,0,-.08, .1,.1,.26, [1,.9,.4]); });
 
 let HALF = 115, brBig = false;
-const BR_CLUSTERS = [
-  [-150,-150],[-100,-150],[-50,-150],[0,-150],[50,-150],[100,-150],[150,-150],
-  [-150,-100],[-100,-100],[-50,-100],[0,-100],[50,-100],[100,-100],[150,-100],
-  [-150,-50],[-100,-50],[-50,-50],[0,-50],[50,-50],[100,-50],[150,-50],
-  [-150,0],[-100,0],[-50,0],[50,0],[100,0],[150,0],
-  [-150,50],[-100,50],[-50,50],[0,50],[50,50],[100,50],[150,50],
-  [-150,100],[-100,100],[-50,100],[0,100],[50,100],[100,100],[150,100],
-  [-150,150],[-100,150],[-50,150],[0,150],[50,150],[100,150],[150,150]
-];
+const BR_CLUSTERS = [[-150,-150],[-75,-165],[0,-150],[75,-165],[150,-150],[-165,-75],[165,-75],[-150,0],[150,0],[-165,75],[165,75],[-150,150],[-75,165],[0,150],[75,165],[150,150]];
 let clusters = [];
 const MAPS = {
   city:{ label:"أنقاض المدينة", desc:"باصات ومباني دورين واسعة وحوائط كثيرة", sky:[[.38,.36,.34],[.78,.74,.7]], fog:[.62,.6,.58], light:[.38,.84,.38], tex:"stone", wall:[.66,.5,.42], trees:55, hill:0 },
@@ -1553,7 +1548,8 @@ function buildWorld(name) {
   const busy = (x, z, m) => reserved.some(q => Math.abs(x-q[0]) < q[2]+m && Math.abs(z-q[1]) < q[3]+m);
   reserve(0, 14, 5, 5);
 
-  const addChest = (x, z, y) => chests.push({ x, z, y: y !== undefined ? y : height(x, z), opened:false, rot:rnd(0,3) });
+  let chestSerial = 0;
+  const addChest = (x, z, y) => chests.push({ id:"chest_" + String(++chestSerial).padStart(2,"0"), x, z, y: y !== undefined ? y : height(x, z), opened:false, pending:false, rot:rnd(0,3) });
   const crate = (x, z, h, size = 1.5) => {
     const y = height(x, z);
     block(wB, x, y+h/2, z, size, h, size, [1,.8,.5]);
@@ -1890,26 +1886,58 @@ function switchSlot(i) {
   zoom(false); Sound.swap(); hud();
 }
 
+function brResolveItem(value) {
+  if (value && typeof value === "object" && value.id) return findItem(value.id) || value;
+  const key = String(value || "").toUpperCase();
+  if (key === "AR") return findItem("scar");
+  if (key === "SMG") return findItem("smg");
+  if (key === "SHOTGUN") return findItem("pump");
+  if (key === "SNIPER") return findItem("sniper");
+  if (key === "HEAL") return findItem("medkit");
+  if (key === "SHIELD") return findItem("bigshield");
+  if (key === "MO7") return findItem("mo7_pistol");
+  return findItem(String(value || "")) || findItem("scar");
+}
+function brEquipLoot(it) {
+  if (!it) return;
+  const idx = it.cat === "ar" ? 0 : it.cat === "sg" ? 1 : it.cat === "heal" ? 2 : 3;
+  const prev = P.slots[idx];
+  P.slots[idx] = it;
+  P.ammo[idx] = it.mag || it.count || 1;
+  P.reserve[idx] = it.reserve || (it.mag ? it.mag * 3 : 0);
+  if (it.id === "mo7_pistol") P.ammo[idx] = 1;
+  Sound.ui();
+  notify(prev ? ("بدلت " + prev.name + " بـ " + it.name) : ("التقطت " + it.name));
+  hud();
+}
 function interactF() {
   if (nearDrop) {
-    const d = nearDrop, it = d.item;
-    const idx = it.cat === "ar" ? 0 : it.cat === "sg" ? 1 : it.cat === "heal" ? 2 : 3;
-    const prev = P.slots[idx];
-    P.slots[idx] = it;
-    P.ammo[idx] = it.mag || it.count || 1;
-    P.reserve[idx] = it.reserve || 0;
+    const d = nearDrop;
+    if (brScene && d.serverOwned) {
+      netSend({ type:"br_pickup", lootId:d.id });
+      notify("جاري تأكيد التقاط " + d.item.name + " من السيرفر...");
+      return;
+    }
+    const it = d.item;
+    brEquipLoot(it);
     lootDrops.splice(lootDrops.indexOf(d), 1);
-    Sound.ui();
-    notify(prev ? ("بدلت " + prev.name + " بـ " + it.name) : ("التقطت " + it.name));
-    hud(); return;
+    if (brScene) netSend({ type:"br_inventory", items:P.slots.filter(Boolean).map(x=>x.id), weapon:it.id });
+    return;
   }
   if (nearChest && !nearChest.opened) {
+    if (brScene) {
+      if (nearChest.pending) return;
+      nearChest.pending = true;
+      netSend({ type:"br_pickup", lootId:nearChest.id });
+      notify("جاري فتح الصندوق والتحقق من الغنيمة...");
+      return;
+    }
     nearChest.opened = true; Sound.chest();
     const pool = [...SG_LIST, ...HEAL_LIST, ...SHIELD_LIST, AR_LIST[1], AR_LIST[3], AR_LIST[4], AR_LIST[5], AR_LIST[8], AR_LIST[9]];
     const item = pool[Math.floor(Math.random() * pool.length)];
-    lootDrops.push({ x:nearChest.x, y:nearChest.y+.25, z:nearChest.z, item, rot:0 });
+    lootDrops.push({ id:"local_"+Date.now()+"_"+Math.random().toString(36).slice(2), x:nearChest.x, y:nearChest.y+.25, z:nearChest.z, item, rot:0 });
     burst(nearChest.x, nearChest.y+.8, nearChest.z, [1,.85,.2], 16, 4.5, .5, .09);
-    notify("📦 التشيست أسقط " + item.name + " على الأرض — اضغط [F] لالتقاطه");
+    notify("📦 الصندوق أسقط " + item.name + " على الأرض — اضغط [F] لالتقاطه");
   }
 }
 
@@ -2039,8 +2067,8 @@ function fireWeapon() {
 }
 function sendState() {
   const stateMsg = { type:"state", x:P.x, y:P.y, z:P.z, yaw:P.yaw, walk:P.bob, hp:P.hp, shield:P.shield, lean:P.lean };
-  // The server routes this state to the current BR match when brScene is active.
   netSend(stateMsg);
+  if (brScene && brScene.phase !== "ended") netSend({ type:"br_state", position:{x:P.x,y:P.y,z:P.z}, rotation:P.yaw, animation:P.bob });
 }
 setInterval(() => { if (state === "paused" && inRoom()) sendState(); }, 500);
 function hud() {
@@ -2217,7 +2245,7 @@ function update(dt) {
   nearChest = null;
   for (const c of chests) {
     c.rot += dt*1.6;
-    if (!c.opened && Math.hypot(c.x-P.x, c.z-P.z) < 3.0 && Math.abs(c.y-P.y) < 2.2) nearChest = c;
+    if (!c.opened && !c.pending && Math.hypot(c.x-P.x, c.z-P.z) < 3.0 && Math.abs(c.y-P.y) < 2.2) nearChest = c;
   }
   const hint = $("interactHint");
   if (nearDrop) { hint.textContent = "اضغط [F] لالتقاط: " + nearDrop.item.name; hint.style.display = "block"; }
@@ -2384,8 +2412,7 @@ function render() {
   if (inGame && brScene && brScene.phase === "drop") {
     const cx = P.x - Math.sin(P.yaw) * 1.0;
     const cz = P.z - Math.cos(P.yaw) * 1.0;
-    const chuteColors = { classic:[1,1,1], wing:[.22,.68,.92], neon:[.55,.25,1], gold:[1,.72,.12] };
-    draw(brParachuteMesh, M4.trs(M, cx, P.y + 5.2, cz, 0, P.yaw, 0, 1, 1, 1), chuteColors[SETTINGS.parachute] || chuteColors.classic, false, .96);
+    draw(brParachuteMesh, M4.trs(M, cx, P.y + 5.2, cz, 0, P.yaw, 0, 1, 1, 1), [1,1,1], false, .96);
     for (const side of [-1,1]) {
       draw(cube, M4.trs(M, cx + side*1.55, P.y + 2.7, cz, .12, 0, side*.28, .025, 2.9, .025), [.82,.78,.68], true, .9);
       draw(cube, M4.trs(M, cx + side*.72, P.y + 2.7, cz + side*.95, .12, 0, side*.16, .025, 2.9, .025), [.82,.78,.68], true, .9);
@@ -2577,10 +2604,9 @@ function renderShopCat(id, list, cat, extraMeter) {
     const owned = SETTINGS.owned.includes(item.id);
     const eq = SETTINGS.equipped[cat] === item.id;
     const b = document.createElement("button");
-    b.className = "pick shopItemCard" + (eq ? " active" : owned ? " owned" : "");
+    b.className = "pick" + (eq ? " active" : owned ? " owned" : "");
     const mHtml = extraMeter ? extraMeter(item) : "";
-    const icon = item.cat === "sg" ? "💥" : item.cat === "heal" ? "🩹" : item.cat === "shield" ? "🛡️" : item.cat === "grenade" ? "💣" : "🔫";
-    b.innerHTML = '<span class="shopItemIcon">' + icon + '</span><b>' + item.name + '</b><small>' + item.desc + '</small>' + mHtml +
+    b.innerHTML = "<b>" + item.name + "</b><small>" + item.desc + "</small>" + mHtml +
       (eq ? '<span class="ownedTag">✓ مفعّل (اضغط للإلغاء)</span>' : owned ? '<span class="priceTag">مملوك • تفعيل</span>' : '<span class="priceTag">🪙 ' + item.price + '</span>');
     b.onclick = () => {
       Sound.init(); Sound.ui();
@@ -2693,10 +2719,6 @@ function dropSocket() {
 
 let brQueueActive = false;
 let brScene = null;
-let brAliveCount = 0;
-let brKillFeed = [];
-let brZoneRadius = 190;
-let brPendingDrops = [];
 function setBRQueueText(text) { if ($("brQueueText")) $("brQueueText").textContent = text; }
 function startBattleRoyaleScene(msg = {}) {
   // Reuse the existing 3D game renderer and selected environment; do not create a second renderer.
@@ -2922,7 +2944,7 @@ const rgb = c => "background:rgb(" + c.map(v => v*255|0) + ")";
 choices("pantsSel", PANTS.map((c, i) => [i, "", rgb(c)]), SETTINGS.pants, v => { SETTINGS.pants = v; }, "swatch");
 choices("skins", SKINS.map((c, i) => [i, "", rgb(c)]), SETTINGS.skin, v => { SETTINGS.skin = v; }, "swatch");
 choices("packs", [[true,"نعم"],[false,"لا"]], SETTINGS.pack, v => { SETTINGS.pack = v; });
-choices("parachutes", [["classic","🪂 كلاسيكية"],["wing","🦅 جناح"],["neon","💠 نيون"],["gold","👑 ذهبية"]], SETTINGS.parachute || "classic", v => { SETTINGS.parachute = v; save(); notify("تم تجهيز المظلة وستظهر عند القفز"); });
+choices("parachutes", [["classic","🪂 كلاسيكية"],["wing","🦅 جناح"],["neon","💠 نيون"],["gold","👑 ذهبية"]], SETTINGS.parachute || "classic", v => { SETTINGS.parachute = v; });
 $("randomBtn").onclick = () => { Sound.init(); Sound.ui(); for (const id of ["colors","pantsSel","skins","accs","outfits","packs"]) { const c = $(id).children; c[Math.random()*c.length|0].click(); } };
 for (const k of ["fov","masterVol","sfxVol","sens","sniperSens","touchSens","bright","chSize","minutes","foes","chColor","touchMode"]) {
   $(k).value = SETTINGS[k];
@@ -2933,28 +2955,6 @@ for (const k of ["bob","hands","showFps","radarOn","invert"]) { $(k).checked = S
 $("nameInput").value = SETTINGS.playerName; $("nameInput").oninput = e => { SETTINGS.playerName = e.target.value.trim() || "لاعب MO7"; save(); renderRoomBar(); };
 $("nameInput").onchange = () => { if (inRoom()) netSend({ type:"profile", name:SETTINGS.playerName, look:myLook() }); };
 
-$("deathSearchBtn").onclick = () => {
-  if (deathTimer) { clearTimeout(deathTimer); deathTimer = null; }
-  $("deathOverlay").classList.remove("show");
-  $("overOverlay").classList.add("hidden");
-  state = "lobby3D";
-  brScene = null; document.body.classList.remove("battleroyale");
-  joinBattleRoyaleQueue();
-};
-$("deathShopBtn").onclick = () => {
-  if (deathTimer) { clearTimeout(deathTimer); deathTimer = null; }
-  $("deathOverlay").classList.remove("show");
-  $("overOverlay").classList.add("hidden");
-  brScene = null; document.body.classList.remove("battleroyale");
-  openLobby3D(); setLobbyDrawer("shop");
-};
-$("deathExitBtn").onclick = () => {
-  if (deathTimer) { clearTimeout(deathTimer); deathTimer = null; }
-  $("deathOverlay").classList.remove("show");
-  $("overOverlay").classList.add("hidden");
-  if (brScene) netSend({type:"br_leave"});
-  brScene = null; dropSocket(); openSplash();
-};
 syncEntryUI(); updateCoinsUI(); renderAllShop(); buildWorld(SETTINGS.map); $("lobbyMapLabel").textContent = MAPS[SETTINGS.map].label; P.slot = 0; P.zoom = false;
 setWeather(SETTINGS.weather, true); air.fog = [...(wx.fog || map.fog)]; applyLook(); showTouch(); requestAnimationFrame(loop);
 })();
