@@ -781,7 +781,7 @@ const netPlayer = p => {
     y:Number.isFinite(Number(pos.y)) ? Number(pos.y) : 0,
     z:Number.isFinite(Number(pos.z)) ? Number(pos.z) : 14,
     yaw:Number(p.rotation) || 0, walk:0, hp:MAX_HP, shield:0, flash:0,
-    dead:isBot ? p.alive === false : true };
+    dead:p.alive === false };
 };
 function renderRoomBar() {
   document.body.classList.toggle("inroom", inRoom());
@@ -3046,4 +3046,31 @@ choices("maps", Object.entries(MAPS).map(([k, m]) => [k, "<b>"+m.label+"</b><sma
   $("selectedMapHint").textContent = "الخريطة المختارة: " + MAPS[v].label;
 }, "pick");
 document.querySelectorAll("#maps .pick").forEach((b, i) => { b.dataset.value = Object.keys(MAPS)[i]; });
-$("conf
+$("confirmMapBtn").onclick = () => startWithMap(selectedMap);
+choices("modes", [["swap","يتبدل بعدو جديد"],["double","يتضاعف (×2)"]], SETTINGS.mode, v => { SETTINGS.mode = v; });
+choices("gfx", ["low","medium","high"].map(g => [g, g.toUpperCase()]), SETTINGS.gfx, v => { SETTINGS.gfx = v; resize(); });
+choices("colors", COLORS.map((c, i) => [i, "", "background:"+c[2]]), SETTINGS.colorIdx, v => { SETTINGS.colorIdx = v; }, "swatch");
+choices("accs", [["none","بدون"],["cap","قبعة"],["helmet","خوذة"],["visor","نظارة"],["antenna","سماعة"],["crown","تاج"]], SETTINGS.accessory, v => { SETTINGS.accessory = v; });
+choices("outfits", [["striker","مهاجم"],["scout","كشاف"],["armored","مدرع"]], SETTINGS.outfit, v => { SETTINGS.outfit = v; });
+const rgb = c => "background:rgb(" + c.map(v => v*255|0) + ")";
+choices("pantsSel", PANTS.map((c, i) => [i, "", rgb(c)]), SETTINGS.pants, v => { SETTINGS.pants = v; }, "swatch");
+choices("skins", SKINS.map((c, i) => [i, "", rgb(c)]), SETTINGS.skin, v => { SETTINGS.skin = v; }, "swatch");
+choices("packs", [[true,"نعم"],[false,"لا"]], SETTINGS.pack, v => { SETTINGS.pack = v; });
+choices("parachutes", [["classic","🪂 كلاسيكية"],["wing","🦅 جناح"],["neon","💠 نيون"],["gold","👑 ذهبية"]], SETTINGS.parachute || "classic", v => { SETTINGS.parachute = v; });
+$("randomBtn").onclick = () => { Sound.init(); Sound.ui(); for (const id of ["colors","pantsSel","skins","accs","outfits","packs"]) { const c = $(id).children; c[Math.random()*c.length|0].click(); } };
+for (const k of ["fov","masterVol","sfxVol","sens","sniperSens","touchSens","bright","chSize","minutes","foes","chColor","touchMode"]) {
+  $(k).value = SETTINGS[k];
+  $(k).oninput = () => { SETTINGS[k] = k === "chColor" || k === "touchMode" ? $(k).value : +$(k).value; if (k === "fov") $("fovVal").textContent = SETTINGS.fov; applyLook(); showTouch(); save(); };
+}
+$("fovVal").textContent = SETTINGS.fov;
+for (const k of ["bob","hands","showFps","radarOn","invert"]) { $(k).checked = SETTINGS[k]; $(k).onchange = () => { SETTINGS[k] = $(k).checked; applyLook(); save(); }; }
+$("nameInput").value = SETTINGS.playerName; $("nameInput").oninput = e => { SETTINGS.playerName = e.target.value.trim() || "لاعب MO7"; save(); renderRoomBar(); };
+$("nameInput").onchange = () => { if (inRoom()) netSend({ type:"profile", name:SETTINGS.playerName, look:myLook() }); };
+
+syncEntryUI(); updateCoinsUI(); renderAllShop(); buildWorld(SETTINGS.map); $("lobbyMapLabel").textContent = MAPS[SETTINGS.map].label; P.slot = 0; P.zoom = false;
+setWeather(SETTINGS.weather, true); air.fog = [...(wx.fog || map.fog)]; applyLook(); showTouch(); requestAnimationFrame(loop);
+})();
+
+</script>
+</body>
+</html>
