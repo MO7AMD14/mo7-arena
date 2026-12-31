@@ -1275,7 +1275,7 @@ const prog = gl.createProgram();
 gl.attachShader(prog, shader(gl.VERTEX_SHADER, `attribute vec3 aPos,aNorm,aCol;attribute vec2 aUV;uniform mat4 uProj,uView,uModel;varying vec3 vNorm,vCol,vViewPos;varying vec2 vUV;varying float vDepth;
 void main(){vec4 v=uView*uModel*vec4(aPos,1.0);gl_Position=uProj*v;vNorm=mat3(uModel)*aNorm;vCol=aCol;vUV=aUV;vViewPos=v.xyz;vDepth=-v.z;}`));
 gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, `precision mediump float;varying vec3 vNorm,vCol,vViewPos;varying vec2 vUV;varying float vDepth;uniform vec3 uLight,uFog,uTint,uAmb;uniform float uStart,uEnd,uTex,uUnlit,uAlpha;uniform sampler2D uSampler;
-void main(){vec3 albedo=vCol*uTint;if(uTex>0.5)albedo*=texture2D(uSampler,vUV).rgb;vec3 c=albedo;if(uUnlit<0.5){vec3 N=normalize(vNorm),L=normalize(uLight);float ndl=max(dot(N,L),0.0);c=albedo*(uAmb*(.62+ndl*.48));}float f=clamp((vDepth-uStart)/max(1.0,uEnd-uStart),0.0,1.0);c=mix(c,uFog,f*(uUnlit>.5?.15:.82));gl_FragColor=vec4(c,uAlpha);}`));
+void main(){vec3 albedo=vCol*uTint;float al=uAlpha;if(uTex>1.5)al*=texture2D(uSampler,vUV).a;else if(uTex>0.5)albedo*=texture2D(uSampler,vUV).rgb;vec3 c=albedo;if(uUnlit<0.5){vec3 N=normalize(vNorm),L=normalize(uLight);float ndl=max(dot(N,L),0.0);c=albedo*(uAmb*(.62+ndl*.48));}float f=clamp((vDepth-uStart)/max(1.0,uEnd-uStart),0.0,1.0);c=mix(c,uFog,f*(uUnlit>.5?.15:.82));gl_FragColor=vec4(c,al);}`));
 gl.linkProgram(prog); gl.useProgram(prog);
 const A = ["aPos","aNorm","aCol","aUV"].map(n => gl.getAttribLocation(prog, n));
 const U = {}; ["uProj","uView","uModel","uAmb","uLight","uFog","uTint","uStart","uEnd","uTex","uUnlit","uAlpha"].forEach(n => U[n] = gl.getUniformLocation(prog, n));
@@ -1329,9 +1329,10 @@ function mesh(b) {
 }
 function free(m) { if (m) m.buf.forEach(b => gl.deleteBuffer(b)); }
 const make = fn => { const b = builder(); fn(b); return mesh(b); };
+let carSmokeTexRef = null;
 function draw(m, model, tint = [1,1,1], unlit = false, alpha = 1, tex = null) {
   gl.uniformMatrix4fv(U.uModel, false, model); gl.uniform3fv(U.uTint, tint);
-  gl.uniform1f(U.uUnlit, unlit ? 1 : 0); gl.uniform1f(U.uAlpha, alpha); gl.uniform1f(U.uTex, tex ? 1 : 0);
+  gl.uniform1f(U.uUnlit, unlit ? 1 : 0); gl.uniform1f(U.uAlpha, alpha); gl.uniform1f(U.uTex, tex ? (tex === carSmokeTexRef ? 2 : 1) : 0);
   if (tex) gl.bindTexture(gl.TEXTURE_2D, tex);
   m.buf.forEach((b, i) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.vertexAttribPointer(A[i], i === 3 ? 2 : 3, gl.FLOAT, false, 0, 0); });
   gl.drawArrays(gl.TRIANGLES, 0, m.count);
@@ -2046,7 +2047,7 @@ function flowDir(x, z) {
 }
 
 // ================= نظام قيادة وتفحيط العربيات =================
-const CAR_CFG = { acc:46, reverseMax:16, maxSpeed:58, turnRate:2.6, driftTurn:1.45, gripNormal:7.2, gripDrift:0.65, drag:0.35, nitroBoost:2.4, nitroDrain:28, nitroRegen:9 };
+const CAR_CFG = { acc:20, reverseMax:9, maxSpeed:26, turnRate:2.3, driftTurn:1.45, gripNormal:7.2, gripDrift:0.65, drag:0.35, nitroBoost:1.7, nitroDrain:28, nitroRegen:9 };
 let cars = [], drive = null, nearCar = null, carSmokes = [], carOutMsg = null, carSyncClock = 0;
 const carMine = new Set();
 function carMeshOf(color) {
@@ -2076,7 +2077,6 @@ function carMeshOf(color) {
     for (const j of [-1,1]) box(b, 0,.55,j*2.66, 2.45,.24,.18, [.7,.72,.76]);
   });
 }
-const carSmokeMesh = make(b => ball(b, 0,0,0, .55,.55,.55, 6,6, [.9,.91,.92]));
 function carBoxes(c) {
   const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
   c.solids.forEach((q, n) => {
@@ -2117,12 +2117,39 @@ function carPushOut(c) {
   if (Math.abs(c.z) > L) { c.z = clamp(c.z, -L, L); c.vz = 0; }
 }
 function carSmoke(x, y, z) {
-  carSmokes.push({ x, y:y+.5, z, s:.8, life:.75 });
-  if (carSmokes.length > 45) carSmokes.shift();
+  carSmokes.push({ x:x+rnd(-.25,.25), y:y+.25, z:z+rnd(-.25,.25), s:rnd(.7,1), age:0, life:rnd(1.3,1.9), vx:rnd(-.6,.6), vy:rnd(.25,.8), vz:rnd(-.6,.6), shade:rnd(.74,.92) });
+  if (carSmokes.length > 140) carSmokes.shift();
 }
 function carDriftSmoke(c) {
   const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw), rx = Math.cos(c.yaw), rz = -Math.sin(c.yaw);
-  for (const k of [-.9,.9]) carSmoke(c.x-fx*1.6+rx*k, c.y, c.z-fz*1.6+rz*k);
+  for (const k of [-1.15,1.15]) carSmoke(c.x-fx*1.9+rx*k, c.y, c.z-fz*1.9+rz*k);
+}
+const carSmokeQuad = make(b => quad(b, [-.5,-.5,0], [.5,-.5,0], [.5,.5,0], [-.5,.5,0], [0,0,1], [1,1,1]));
+const carSmokeTex = (() => {
+  const cv = document.createElement("canvas"); cv.width = cv.height = 128;
+  const x = cv.getContext("2d");
+  for (let i = 0; i < 26; i++) {
+    const a = rnd(0, 6.28), d = i ? rnd(0, 30) : 0, r = i ? rnd(14, 30) : 48, px = 64+Math.cos(a)*d, py = 64+Math.sin(a)*d;
+    const g = x.createRadialGradient(px, py, 0, px, py, r);
+    g.addColorStop(0, "rgba(255,255,255,.3)"); g.addColorStop(1, "rgba(255,255,255,0)");
+    x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+  }
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv);
+  gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  carSmokeTexRef = t; return t;
+})();
+function drawCarSmoke() {
+  if (!carSmokes.length) return;
+  gl.depthMask(false);
+  for (const q of carSmokes) {
+    const t = q.age/q.life, sz = q.s*(1.1+t*3.2), alpha = Math.min(1, q.age*7)*(1-t)*(1-t)*.62;
+    // اللوحة دايماً مواجهة للكاميرا
+    M.set([view[0]*sz, view[4]*sz, view[8]*sz, 0, view[1]*sz, view[5]*sz, view[9]*sz, 0, view[2], view[6], view[10], 0, q.x, q.y, q.z, 1]);
+    draw(carSmokeQuad, M, [q.shade, q.shade, q.shade*1.02], true, alpha, carSmokeTex);
+    gl.uniform1f(U.uTex, 0);
+  }
+  gl.depthMask(true);
 }
 function stepCarPhysics(c, dt) {
   const throttle = keys.KeyW || keys.ArrowUp || stick.y < -.25;
@@ -2150,11 +2177,11 @@ function stepCarPhysics(c, dt) {
   let vLateral = c.vx * nrx + c.vz * nrz;
 
   if (throttle) vForward += CAR_CFG.acc * (nitroOn ? CAR_CFG.nitroBoost : 1) * dt;
-  if (brake)    vForward -= (vForward > 0 ? 52 : 22) * dt;
+  if (brake)    vForward -= (vForward > 0 ? 34 : 14) * dt;
   if (drifting) vForward *= Math.max(0, 1 - 0.7 * dt);
 
   vForward *= Math.max(0, 1 - CAR_CFG.drag * dt);
-  const maxFwd = CAR_CFG.maxSpeed * (nitroOn ? 1.35 : 1);
+  const maxFwd = CAR_CFG.maxSpeed * (nitroOn ? 1.3 : 1);
   vForward = Math.max(-CAR_CFG.reverseMax, Math.min(maxFwd, vForward));
 
   const grip = drifting ? CAR_CFG.gripDrift : CAR_CFG.gripNormal;
@@ -2168,10 +2195,10 @@ function stepCarPhysics(c, dt) {
   c.y = height(c.x, c.z);
 
   const slip = Math.abs(vLateral);
-  if (slip > 3.2 && speed > 9) {
+  if (Math.abs(targetSteer) > 0 && slip > 2.2 && speed > 9) {
     c.combo += dt;
     drive.score += Math.ceil(slip * speed * dt * (1 + c.combo * 0.3));
-    carDriftSmoke(c); c.drifting = true;
+    c.drifting = true;
   } else { c.combo = 0; c.drifting = false; }
   c.lat = vLateral; c.flame = !!nitroOn;
   placeCar(c);
@@ -2216,14 +2243,23 @@ function driveUpdate(dt) {
 }
 function carTick(dt) {
   for (let i = carSmokes.length-1; i >= 0; i--) {
-    const q = carSmokes[i]; q.life -= dt; q.y += dt*1.2; q.s *= 1+dt*1.8;
-    if (q.life <= 0) carSmokes.splice(i, 1);
+    const q = carSmokes[i]; q.age += dt; q.x += q.vx*dt; q.y += q.vy*dt; q.z += q.vz*dt; q.vx *= 1-dt*.8; q.vz *= 1-dt*.8;
+    if (q.age >= q.life) carSmokes.splice(i, 1);
   }
   if (drive && state !== "playing" && state !== "paused") exitCar();
   for (const c of cars) if (c.driver && c.driver !== "me") {
     const rp = remotePlayers.get(c.driver);
     if (!rp || rp.dead) { c.driver = null; c.flame = c.drifting = false; c.lat = 0; }
-    else if (c.drifting) carDriftSmoke(c);
+  }
+  for (const c of cars) {
+    if (c.driver && c.driver !== "me" && c.net) {
+      // حركة ناعمة بين تحديثات الشبكة
+      const k = Math.min(1, dt*14), d = c.net;
+      c.x += (d.x-c.x)*k; c.z += (d.z-c.z)*k; c.y = height(c.x, c.z);
+      c.yaw += Math.atan2(Math.sin(d.yaw-c.yaw), Math.cos(d.yaw-c.yaw))*k;
+      placeCar(c);
+    }
+    if (c.driver && c.drifting) { c.puff = (c.puff || 0) + dt; while (c.puff > .035) { c.puff -= .035; carDriftSmoke(c); } }
   }
   const hud = $("carHud"), help = $("carHelp");
   const show = drive && state === "playing";
@@ -2251,7 +2287,9 @@ function carReceive(msg) {
     if (!c || c.driver === "me" || ![d.x, d.z, d.yaw].every(Number.isFinite)) return;
     if (!live && c.driver) return;
     carMine.delete(c.id);
-    Object.assign(c, { x:d.x, z:d.z, y:height(d.x, d.z), yaw:d.yaw, lat:d.lat || 0, flame:!!d.f, drifting:!!d.s, driver:d.out ? null : msg.id });
+    c.net = d.out ? null : d;
+    if (d.out || c.driver !== msg.id) Object.assign(c, { x:d.x, z:d.z, y:height(d.x, d.z), yaw:d.yaw });
+    Object.assign(c, { lat:d.lat || 0, flame:!!d.f, drifting:!!d.s, driver:d.out ? null : msg.id });
     placeCar(c);
   };
   if (msg.car) set(msg.car, true);
@@ -2266,7 +2304,6 @@ function drawCars(cam) {
     draw(c.mesh, M4.trs(M, c.x, c.y, c.z, 0, c.yaw+Math.PI, c.lat*.015));
     if (c.flame) { const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw); draw(cube, M4.trs(M, c.x-fx*3.2, c.y+.65, c.z-fz*3.2, 0, c.yaw, 0, .32, .32, 1.1), [.38,.65,1], true); }
   }
-  for (const q of carSmokes) draw(carSmokeMesh, M4.trs(M, q.x, q.y, q.z, 0,0,0, q.s, q.s, q.s), [1,1,1], true, Math.max(0, q.life*.55));
 }
 
 // ---------- game state ----------
@@ -3127,6 +3164,7 @@ function render() {
     if (mo7Waypoint) draw(cube, M4.trs(M, mo7Waypoint.x, 25, mo7Waypoint.z, 0,0,0, .7, 50, .7), [1,.25,.35], true, .45);
     gl.depthMask(true);
   }
+  if (!isShowroom) drawCarSmoke();
   drawTags(state === "playing" ? cam : null);
   if (!inGame || drive) return;
   gl.clear(gl.DEPTH_BUFFER_BIT);
