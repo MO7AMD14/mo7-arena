@@ -482,6 +482,28 @@ body.touch #boostStatus{display:none}
 body.touch #hotbar{top:auto;bottom:72px;left:50%;transform:translateX(-50%) scale(.72);transform-origin:bottom center}
 body.touch #killFeed{bottom:auto;top:188px;left:12px}
 body.touch #killMsg{top:30%}
+#socBar{display:none;position:fixed;top:78px;right:14px;z-index:41;gap:8px;align-items:center}
+#socBar button{font:800 .82rem Tahoma,Arial,sans-serif;background:rgba(8,14,26,.85);color:#fff;border:1px solid rgba(254,240,138,.4);border-radius:12px;padding:9px 12px;cursor:pointer;position:relative}
+#socAccount{color:#fde047!important}
+#socBadge{position:absolute;top:-6px;left:-6px;background:#ef4444;border-radius:9px;padding:0 6px;font-size:.7rem}
+#partySlots{display:none;position:fixed;inset:0;z-index:12;pointer-events:none}
+#partySlots .slot{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;cursor:pointer;font-family:Tahoma,Arial,sans-serif;font-weight:900;color:#fff;white-space:nowrap}
+#partySlots .plus{width:58px;height:58px;border-radius:50%;font-size:2rem;line-height:1;border:2px solid #7dd3fc;background:rgba(8,30,55,.8);box-shadow:0 0 22px rgba(56,189,248,.75)}
+#partySlots .tagname{font-size:.85rem;background:rgba(8,14,26,.8);border:1px solid rgba(254,240,138,.45);border-radius:10px;padding:4px 10px}
+#socPanel{z-index:60}#accGate{z-index:61}
+#socPanel .panel,#accGate .panel{width:min(94vw,440px);max-height:90vh;overflow:auto}
+#accBox .input,#socBody .input{width:100%;box-sizing:border-box;margin-bottom:9px;text-align:center}
+#accBox button,#socBody>button{width:100%;margin-top:8px}
+.serr{min-height:1.4em;margin-top:8px;color:#fca5a5;font-weight:800;font-size:.85rem}
+.shead{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.srow{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid #ffffff18;text-align:right;font-weight:700;overflow-wrap:anywhere}
+.srow span{flex:1}
+.sbtn{font:800 .78rem Tahoma,Arial,sans-serif;background:#1d3557;color:#fff;border:1px solid #60a5fa;border-radius:9px;padding:7px 11px;cursor:pointer}
+.sbtn.red{background:#4c1d1d;border-color:#f87171}
+#socToast{display:none;position:fixed;top:128px;left:50%;transform:translateX(-50%);z-index:70;background:rgba(5,10,18,.95);border:1px solid #facc15;border-radius:12px;padding:10px 18px;font-weight:800;color:#fff;text-align:center;max-width:90vw;pointer-events:none}
+@media(max-height:520px){#socBar{top:58px;right:8px}#socBar button{padding:6px 9px;font-size:.72rem}#partySlots .plus{width:44px;height:44px;font-size:1.5rem}}
+body:not(.playing) #busJumpBtn{display:none!important}
+@media(max-height:520px){#lobbyOverlay .lobbyBottom{justify-content:flex-end;align-items:flex-end}#lobbyOverlay .fnPlayCard{width:185px;min-width:0;padding:5px 7px}#lobbyOverlay .fnPlayCard button{font-size:.75rem;padding:7px}}
 @media(orientation:portrait){body.touch #healthCard{bottom:250px}body.touch #hotbar{bottom:316px}}
 </style>
 <meta name="description" content="لعبة طنطاوي (MO7 ARENA): لعبة تصويب ثلاثية الأبعاد مجانية في المتصفح، باتل رويال وغرف أونلاين مع أصحابك أو ضد الكمبيوتر بدون تحميل.">
@@ -761,6 +783,11 @@ body.touch #killMsg{top:30%}
   <div id="tags"></div>
   <button id="nameChip" type="button" title="تغيير الاسم"><span id="nameChipText"></span><span>✏️</span></button>
 </div>
+<div id="partySlots"><button type="button" class="slot tagname"></button><button type="button" class="slot plus">+</button><button type="button" class="slot plus">+</button></div>
+<div id="socBar"><button type="button" id="socAccount">تسجيل الدخول</button><button type="button" id="socFriends" title="الأصدقاء">👥</button><button type="button" id="socBell" title="الإشعارات">🔔<b id="socBadge"></b></button><button type="button" id="socGuestOut">إنهاء الضيف</button></div>
+<div id="socPanel" class="overlay hidden"><div class="panel"><div class="shead"><h2 id="socTitle"></h2><button type="button" id="socClose" class="sbtn">✕</button></div><div id="socBody"></div></div></div>
+<div id="accGate" class="overlay hidden"><div class="panel" id="accBox"></div></div>
+<div id="socToast"></div>
 <div id="nameModal" class="overlay hidden"><div class="panel">
   <h2 style="margin-bottom:14px">اختار اسمك</h2>
   <input class="input" id="nameModalInput" maxlength="16" placeholder="اكتب اسمك هنا" style="text-align:center;margin-bottom:12px">
@@ -1136,7 +1163,7 @@ function sendLobbyCommand(payload, timeoutMs = 45000) {
           else if (msg.type === "error") finish(false, msg.message || "خطأ من السيرفر");
         }
       };
-      const sendNow = () => { if (wsClient.readyState === WebSocket.OPEN) wsClient.send(JSON.stringify(payload)); };
+      const sendNow = async () => { const ws = wsClient; await gameAuth(ws).catch(() => {}); if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload)); };
       if (wsClient.readyState === WebSocket.OPEN) sendNow();
       else {
         wsClient.addEventListener("open", sendNow, { once: true });
@@ -3089,8 +3116,8 @@ function render() {
   } else if (state === "lobby3D") {
     // Cinematic orbit around the player's full-size character, standing directly on the map.
     const sy = height(0, 14), a = orbit*.24;
-    const tx = 0, tz = 14, radius = 27;
-    cam = [tx + Math.sin(a)*radius, sy+10.5, tz + Math.cos(a)*radius];
+    const tx = 0, tz = 14, radius = 14;
+    cam = [tx + Math.sin(a)*radius, sy+4.8, tz + Math.cos(a)*radius];
     M4.lookAt(view, cam, [0, sy+1.75, 14], [0,1,0]);
   } else if (isShowroom) {
     const sy = height(0, 14), px = 8.2, targetX = px-1.35;
@@ -3173,10 +3200,7 @@ function render() {
     }
   }
   if (state === "lobby3D") {
-    const sy = height(0, 14);
-    // No display platform in PLAY: the player's character stands directly on the map.
-    draw(shadow, M4.trs(M, 0, sy+.025, 14, 0, 0, 0, 1.05, .18, 1.05), [.12,.18,.22], true, .30);
-    drawHuman(0, sy+.04, 14, Math.sin(clock*.32)*.34, myLook(), Math.sin(clock*1.45)*.055, 0, 0, 0, 1.92);
+    drawLobbyParty(cam);
   } else if (state === "locker3D") {
     const sy = height(0, 14), px = 8.2, baseY=sy+.34;
     draw(lobbyDais, M4.trs(M, px, baseY-.22, 14, 0, 0, 0, .66, .72, .66));
@@ -3503,7 +3527,7 @@ function openLobby3D() {
   renderRoomBar();
   updateLobbySelectionStatus();
   $("lobbyMapLabel").textContent = MAPS[SETTINGS.map] ? MAPS[SETTINGS.map].label : "MO7 ARENA";
-  if (!SETTINGS.nameSet) openName(true);
+  if (!SETTINGS.nameSet && !Social.user && Social.guest) openName(true);
 }
 function openSplash() {
   Sound.ui();
@@ -3527,6 +3551,7 @@ function rematch() {
     $("overOverlay").classList.add("hidden"); $("deathOverlay").classList.remove("show");
     $("pickNextBtn").style.display = ""; $("againBtn").textContent = "العب مرة أخرى";
     brScene = null; state = "lobby3D"; document.body.classList.remove("playing","battleroyale");
+    if (inPartyNow()) { menu(); if (!isLeader()) return toast("استنى القائد يبدأ البحث"); }
     return joinBattleRoyaleQueue();
   }
   if (SETTINGS.entryMode === "bots") return startWithMap(SETTINGS.map);
@@ -3605,6 +3630,7 @@ async function joinBattleRoyaleQueue() {
         wsClient.addEventListener("error", () => { clearTimeout(timeout); reject(new Error("تعذر الاتصال بسيرفر Render")); }, { once:true });
       });
     }
+    await gameAuth(wsClient);
     netSend({ type:"br_join", mode:SETTINGS.brMode || "solo", name:SETTINGS.playerName, look:myLook() });
     brQueueActive = true;
     setBRQueueText("تم إرسال طلب الانضمام. جاري انتظار تأكيد السيرفر...");
@@ -3628,9 +3654,13 @@ document.querySelectorAll("#brModeBtns button").forEach(b => b.onclick = () => {
 
 function onPlayClicked() {
   Sound.init(); setRoomErr("");
-  if (SETTINGS.playMode === "battleRoyale") return brQueueActive ? joinBattleRoyaleQueue() : openBRModes();
+  if (SETTINGS.playMode === "battleRoyale") {
+    if (inPartyNow() && !isLeader()) return toast("قائد المجموعة بس هو اللي يبدأ البحث");
+    return brQueueActive ? joinBattleRoyaleQueue() : openBRModes();
+  }
   if (inRoom()) return enterMatch();
   const mode = SETTINGS.entryMode || "random";
+  if (mode !== "bots" && partyBlocksRoom()) return;
   if (mode === "join" && cleanCode($("roomCodeInput").value).length < 4) {
     setLobbyDrawer("rooms");
     return setRoomErr("اكتب رمز غرفة صحيح (4 أو 5 أرقام).");
@@ -3650,6 +3680,7 @@ async function startWithMap(chosenMap) {
   const mode = SETTINGS.entryMode || "random";
   let code = cleanCode($("roomCodeInput").value);
   if (mode === "bots") { worldSeedOverride = null; dropSocket(); save(); syncEntryUI(); enterMatch(); return; }
+  if (partyBlocksRoom()) return;
   const payload = { type:"join", mode, name:SETTINGS.playerName, look:myLook(), map:SETTINGS.map };
   if (mode === "join") payload.code = code;
   if (mode === "create") { payload.visibility = createVis || "private"; if (payload.visibility === "private") payload.code = code.length < 4 ? makeRoomCode() : code; }
@@ -3683,6 +3714,7 @@ function leaveRoom() { netSend({ type:"leave" }); room = null; dropSocket(); bui
 
 // ---------- player name ----------
 function openName(first) {
+  if (Social.user) return openPanel("account");
   if (state === "playing") pause();
   $("nameModalInput").value = first && SETTINGS.playerName === "لاعب MO7" ? "" : SETTINGS.playerName;
   $("nameCancelBtn").style.display = first ? "none" : "";
@@ -4014,6 +4046,419 @@ if(mo7Radar) mo7Radar.addEventListener("click",()=>{
 
 // Re-add touch positions after the original UI has been initialized.
 showTouch();
+
+
+// ================= الحسابات والأصدقاء والمجموعة =================
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyCv1LzuKc9wvHWOaq5btANzXvK2hWGBLfU",
+  authDomain: "mo7-5f4e8.firebaseapp.com",
+  databaseURL: "https://mo7-5f4e8-default-rtdb.firebaseio.com",
+  projectId: "mo7-5f4e8",
+  storageBucket: "mo7-5f4e8.firebasestorage.app",
+  messagingSenderId: "310319111509",
+  appId: "1:310319111509:web:2c5a13e6e1c184bf0023dc",
+  measurementId: "G-TP90KKDCS8"
+};
+const FIREBASE_SDK = ["app", "auth", "database"].map(n => "https://www.gstatic.com/firebasejs/10.12.2/firebase-" + n + "-compat.js");
+const GUEST_MSG = "أنت تلعب كضيف وليس لديك حساب للعب مع الأصدقاء.";
+const PARTY_BLOCK_MSG = "لا يمكنك دخول روم مخصص وأنت في مجموعة. يجب إخراج صديقك من اللوبي أولاً.";
+const Social = {
+  ready:null, auth:null, db:null, user:null, name:"", guest:false, busy:false,
+  friends:new Map(), notes:{}, invites:new Map(), party:{ leader:null, members:[] },
+  ws:null, wsRetry:0, wsOk:false, view:"", refs:[]
+};
+const inPartyNow = () => Social.party.members.length > 1;
+const isLeader = () => !!Social.user && Social.party.leader === Social.user.uid;
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const btn = (text, fn, cls) => { const b = el("button", cls || "sbtn", text); b.type = "button"; b.onclick = async e => { e.stopPropagation(); b.disabled = true; try { await fn(); } catch (err) { toast(authError(err)); } b.disabled = false; }; return b; };
+let toastTimer = 0;
+function toast(text) {
+  const t = $("socToast"); t.textContent = text; t.style.display = "block";
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.display = "none", 3500);
+}
+function authError(err) {
+  const code = (err && err.code) || "";
+  return ({
+    "auth/email-already-in-use":"البريد ده مسجل بالفعل", "auth/invalid-email":"البريد مش صحيح",
+    "auth/weak-password":"كلمة المرور ضعيفة (6 حروف على الأقل)", "auth/wrong-password":"البريد أو كلمة المرور غلط",
+    "auth/user-not-found":"البريد أو كلمة المرور غلط", "auth/invalid-credential":"البريد أو كلمة المرور غلط",
+    "auth/too-many-requests":"محاولات كتير، استنى شوية", "auth/network-request-failed":"مفيش اتصال بالإنترنت",
+    "auth/operation-not-allowed":"لازم تفعّل Email/Password من Firebase", "PERMISSION_DENIED":"العملية مرفوضة من قواعد الأمان"
+  })[code] || (err && err.message) || "حصل خطأ";
+}
+
+function loadFirebase() {
+  if (Social.ready) return Social.ready;
+  Social.ready = (async () => {
+    if (!window.firebase) for (const src of FIREBASE_SDK) await new Promise((ok, no) => {
+      const s = document.createElement("script"); s.src = src; s.onload = ok;
+      s.onerror = () => { s.remove(); no(new Error("تعذر تحميل خدمة الحسابات، اتأكد من الإنترنت")); };
+      document.head.append(s);
+    });
+    if (!window.firebase.apps || !window.firebase.apps.length) window.firebase.initializeApp(FIREBASE_CONFIG);
+    Social.auth = window.firebase.auth(); Social.db = window.firebase.database();
+    await new Promise(done => Social.auth.onAuthStateChanged(async u => { await onUser(u); done(); }));
+  })();
+  Social.ready.catch(() => { Social.ready = null; });
+  return Social.ready;
+}
+const dbRead = async path => (await Social.db.ref(path).once("value")).val();
+
+async function onUser(u) {
+  if (Social.busy) return;
+  if (!u) {
+    if (Social.user) location.reload();   // خرج من الحساب (هنا أو من تبويب تاني)
+    return;
+  }
+  if ((Social.user && Social.user.uid === u.uid) || Social.loading === u.uid) return;
+  Social.loading = u.uid;
+  try {
+    const name = await dbRead("users/" + u.uid + "/username");
+    if (!name) showGate("username", u); else signedIn(u, name);
+  } catch (e) { toast("تعذر قراءة الحساب، اتأكد من الإنترنت وقواعد Firebase"); }
+  finally { Social.loading = null; }
+}
+function signedIn(u, name) {
+  Social.user = u; Social.name = name; Social.guest = false;
+  setName(name); $("nameInput").readOnly = true;
+  $("accGate").classList.add("hidden"); $("nameModal").classList.add("hidden");
+  listen("friends/" + u.uid, async v => {
+    const next = new Map();
+    for (const id of Object.keys(v || {})) next.set(id, Social.friends.get(id) || (await dbRead("users/" + id + "/username")) || "لاعب");
+    Social.friends = next; paintSocial();
+  });
+  let first = true;
+  listen("notifications/" + u.uid, v => {
+    const fresh = Object.keys(v || {}).filter(k => !Social.notes[k]);
+    Social.notes = v || {};
+    if (!first && fresh.length) toast(noteText(Social.notes[fresh[0]]));
+    first = false; paintSocial();
+  });
+  connectSocial(); paintSocial();
+  if (state === "splash") openLobby3D();
+}
+function listen(path, cb) {
+  const ref = Social.db.ref(path);
+  ref.on("value", s => cb(s.val()), () => toast("تعذر قراءة البيانات، اتأكد من قواعد Firebase"));
+  Social.refs.push(ref);
+}
+
+// ----- إنشاء الحساب والدخول -----
+const cleanUser = v => String(v || "").trim();
+async function claimUsername(u, username) {
+  const low = username.toLowerCase();
+  if (await dbRead("usernames/" + low)) throw new Error("الاسم ده محجوز، اختار غيره");
+  try {
+    await Social.db.ref().update({ ["usernames/" + low]:u.uid, ["users/" + u.uid]:{ username, usernameLower:low, createdAt:Date.now() } });
+  } catch (e) { throw new Error((await dbRead("usernames/" + low).catch(() => null)) ? "الاسم ده محجوز، اختار غيره" : "تعذر حفظ الاسم، اتأكد من قواعد Firebase"); }
+}
+function checkUsername(v) { if (!/^[A-Za-z0-9_]{3,16}$/.test(v)) throw new Error("اسم المستخدم من 3 إلى 16: حروف إنجليزي أو أرقام أو _"); }
+async function register(email, username, pass, pass2) {
+  checkUsername(username);
+  if (pass.length < 6) throw new Error("كلمة المرور 6 حروف على الأقل");
+  if (pass !== pass2) throw new Error("كلمتا المرور مش زي بعض");
+  await loadFirebase();
+  if (await dbRead("usernames/" + username.toLowerCase())) throw new Error("الاسم ده محجوز، اختار غيره");
+  Social.busy = true;
+  try {
+    const { user } = await Social.auth.createUserWithEmailAndPassword(email, pass);
+    try { await claimUsername(user, username); }
+    catch (e) { await user.delete().catch(() => {}); throw e; }
+    signedIn(user, username);
+  } finally { Social.busy = false; }
+}
+async function login(email, pass) {
+  await loadFirebase();
+  const { user } = await Social.auth.signInWithEmailAndPassword(email, pass);
+  await onUser(user);
+}
+function showGate(view, u) {
+  const gate = $("accGate"), box = $("accBox");
+  Social.view = view; box.textContent = ""; gate.classList.remove("hidden");
+  const err = el("div", "serr");
+  const field = (ph, type, auto) => { const i = el("input", "input"); i.type = type; i.placeholder = ph; i.autocomplete = auto; i.onkeydown = e => e.stopPropagation(); box.append(i); return i; };
+  const action = (text, fn, cls) => box.append(btn(text, async () => { err.textContent = ""; try { await fn(); } catch (e) { err.textContent = authError(e); } }, cls || "primary"));
+  box.append(el("h2", "", { welcome:"أهلاً في MO7 ARENA", login:"تسجيل الدخول", register:"إنشاء حساب جديد", username:"اختار اسم المستخدم", guest:"حسابك" }[view]));
+  if (view === "welcome") {
+    action("إنشاء حساب أو تسجيل الدخول", () => showGate("login"));
+    action("اللعب كضيف", () => playAsGuest(), "secondary");
+  } else if (view === "guest") {
+    box.append(el("p", "", GUEST_MSG));
+    action("إنشاء حساب جديد", () => showGate("register"));
+    action("تسجيل الدخول", () => showGate("login"), "secondary");
+    action("رجوع", () => gate.classList.add("hidden"), "secondary");
+  } else if (view === "login") {
+    const mail = field("البريد الإلكتروني", "email", "email"), pass = field("كلمة المرور", "password", "current-password");
+    action("دخول", () => login(mail.value.trim(), pass.value));
+    action("نسيت كلمة المرور", async () => {
+      if (!mail.value.trim()) throw new Error("اكتب بريدك الأول");
+      await loadFirebase(); await Social.auth.sendPasswordResetEmail(mail.value.trim());
+      err.textContent = "لو البريد مسجل، هيوصلك رابط تغيير كلمة المرور";
+    }, "secondary");
+    action("إنشاء حساب جديد", () => showGate("register"), "secondary");
+    action("رجوع", () => Social.guest ? gate.classList.add("hidden") : showGate("welcome"), "secondary");
+  } else if (view === "register") {
+    const mail = field("البريد الإلكتروني", "email", "email"), name = field("Username (إنجليزي)", "text", "username");
+    const p1 = field("كلمة المرور", "password", "new-password"), p2 = field("تأكيد كلمة المرور", "password", "new-password");
+    action("إنشاء الحساب", () => register(mail.value.trim(), cleanUser(name.value), p1.value, p2.value));
+    action("رجوع", () => showGate("login"), "secondary");
+  } else {
+    const name = field("Username (إنجليزي)", "text", "username");
+    action("تمام", async () => { const v = cleanUser(name.value); checkUsername(v); await claimUsername(u, v); signedIn(u, v); });
+    action("تسجيل الخروج", async () => { await Social.auth.signOut(); location.reload(); }, "secondary");
+  }
+  box.append(err);
+}
+function playAsGuest() {
+  Social.guest = true; $("accGate").classList.add("hidden");
+  try { sessionStorage.setItem("mo7_guest", "1"); } catch (e) {}
+  paintSocial(); openLobby3D();
+}
+async function logout() {
+  if (!confirm("تسجيل الخروج من الحساب؟")) return;
+  socialSend({ type:"acc_logout" });
+  SETTINGS.playerName = "لاعب MO7"; SETTINGS.nameSet = false; save();
+  Social.busy = true;
+  await Social.auth.signOut();
+  location.reload();
+}
+function endGuest() {
+  try { sessionStorage.removeItem("mo7_guest"); } catch (e) {}
+  SETTINGS.playerName = "لاعب MO7"; SETTINGS.nameSet = false; save(); location.reload();
+}
+
+// ----- الاتصال بالسيرفر للمجموعة -----
+function socialSend(msg) { if (Social.ws && Social.ws.readyState === WebSocket.OPEN) Social.ws.send(JSON.stringify(msg)); }
+async function connectSocial() {
+  if (!Social.user || (Social.ws && Social.ws.readyState < WebSocket.CLOSING)) return;
+  clearTimeout(Social.wsRetry);
+  const ws = Social.ws = new WebSocket(SERVER_WS_URL);
+  ws.onopen = async () => socialSend({ type:"acc_social", token:await Social.user.getIdToken(), look:myLook() });
+  ws.onmessage = e => { try { onSocial(JSON.parse(e.data)); } catch (err) { console.warn(err); } };
+  ws.onclose = () => {
+    if (ws !== Social.ws) return;
+    Social.ws = null; Social.wsOk = false; paintSocial();
+    if (Social.user && !Social.replaced) Social.wsRetry = setTimeout(connectSocial, 3000);
+  };
+}
+addEventListener("online", () => connectSocial());
+function onSocial(m) {
+  if (m.type === "acc_ok") Social.wsOk = true;
+  else if (m.type === "acc_error") toast(m.message);
+  else if (m.type === "session_replaced") { Social.replaced = true; toast("حسابك اتفتح من جهاز تاني، المجموعة هنا وقفت"); Social.party = { leader:null, members:[] }; }
+  else if (m.type === "party_state") Social.party = { leader:m.leader, members:m.members || [] };
+  else if (m.type === "party_note") toast(m.text);
+  else if (m.type === "party_invite") { Social.invites.set(m.from, { name:m.fromName, until:Date.now() + 60000 }); toast(m.fromName + " بيدعوك للمجموعة 🔔"); setTimeout(paintSocial, 61000); }
+  else if (m.type === "br_party_go") partyGo(m.mode);
+  else if (m.type === "br_party_cancel") {
+    brQueueActive = false;
+    if ($("brQueuePanel").classList.contains("show")) setBRQueueText(m.message || "تم إلغاء البحث");
+    toast(m.message || "تم إلغاء البحث");
+  }
+  paintSocial();
+}
+// القائد بدأ البحث: ادخل معاه
+function partyGo(mode) {
+  if (brQueueActive || state === "playing") return;
+  SETTINGS.brMode = mode; SETTINGS.playMode = "battleRoyale"; save();
+  if (state !== "lobby3D") menu();
+  brScene = null; joinBattleRoyaleQueue();
+}
+async function gameAuth(ws) {
+  if (!Social.user) return;
+  const token = await Social.user.getIdToken();
+  if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type:"acc_game", token }));
+}
+
+// ----- الأصدقاء -----
+async function findUser(q) {
+  const low = cleanUser(q).toLowerCase(); checkUsername(low);
+  const uid = await dbRead("usernames/" + low);
+  return uid ? { uid, name:await dbRead("users/" + uid + "/username") } : null;
+}
+async function sendRequest(t) {
+  const me = Social.user.uid;
+  if (t.uid === me) return toast("مينفعش تضيف نفسك");
+  if (Social.friends.has(t.uid)) return toast("هو صاحبك بالفعل");
+  if (await dbRead("requests/" + t.uid + "/" + me)) return toast("بعتله طلب قبل كده");
+  if (await dbRead("requests/" + me + "/" + t.uid)) return acceptFriend(t.uid, t.name);
+  const ts = Date.now();
+  await Social.db.ref().update({
+    ["requests/" + t.uid + "/" + me]:{ from:Social.name, ts },
+    ["notifications/" + t.uid + "/friend_request_" + me]:{ type:"friend_request", from:me, fromName:Social.name, ts }
+  });
+  toast("اتبعت طلب الصداقة لـ " + t.name);
+}
+async function acceptFriend(uid, name) {
+  const me = Social.user.uid;
+  await Social.db.ref().update({
+    ["friends/" + me + "/" + uid]:true, ["friends/" + uid + "/" + me]:true,
+    ["requests/" + me + "/" + uid]:null, ["requests/" + uid + "/" + me]:null,
+    ["notifications/" + me + "/friend_request_" + uid]:null,
+    ["notifications/" + uid + "/friend_accept_" + me]:{ type:"friend_accept", from:me, fromName:Social.name, ts:Date.now() }
+  });
+  toast("بقيتوا أصحاب: " + (name || ""));
+}
+const declineFriend = uid => Social.db.ref().update({ ["requests/" + Social.user.uid + "/" + uid]:null, ["notifications/" + Social.user.uid + "/friend_request_" + uid]:null });
+async function removeFriend(uid) {
+  if (!confirm("إزالة " + Social.friends.get(uid) + " من أصدقائك؟")) return;
+  const me = Social.user.uid;
+  await Social.db.ref().update({ ["friends/" + me + "/" + uid]:null, ["friends/" + uid + "/" + me]:null });
+}
+async function invite(uid) {
+  if (!Social.wsOk) return toast("جاري الاتصال بالسيرفر، جرب كمان شوية");
+  socialSend({ type:"party_invite", to:uid, token:await Social.user.getIdToken() });
+}
+const noteText = n => !n ? "إشعار جديد" : n.type === "friend_request" ? n.fromName + " بعتلك طلب صداقة" : n.fromName + " قبل طلب صداقتك";
+
+// ----- النوافذ -----
+function openPanel(view) {
+  if (!Social.user) return showGate("guest");
+  Social.view = view; Social.found = null; $("socPanel").classList.remove("hidden"); paintPanel();
+}
+const closePanel = () => { $("socPanel").classList.add("hidden"); Social.view = ""; };
+const row = (label, ...buttons) => { const r = el("div", "srow"); r.append(el("span", "", label), ...buttons); return r; };
+function paintPanel() {
+  const box = $("socBody"), view = Social.view;
+  if ($("socPanel").classList.contains("hidden")) return;
+  const typing = $("socSearch") ? $("socSearch").value : "";
+  const focused = document.activeElement && document.activeElement.id === "socSearch";
+  box.textContent = "";
+  $("socTitle").textContent = { account:"الحساب", friends:"الأصدقاء", notes:"الإشعارات", block:"أنت في مجموعة" }[view] || "";
+  if (view === "account") {
+    box.append(row("Username: " + Social.name), row("البريد: " + Social.user.email));
+    box.append(btn("تسجيل الخروج", logout, "secondary"), btn("العودة إلى اللوبي", closePanel, "primary"));
+  } else if (view === "friends") {
+    const s = el("input", "input"); s.id = "socSearch"; s.placeholder = "ابحث بـ Username"; s.value = typing; s.maxLength = 16; s.onkeydown = e => e.stopPropagation();
+    box.append(s, btn("بحث", async () => { Social.found = (await findUser(s.value)) || false; paintPanel(); }));
+    if (Social.found === false) box.append(row("مفيش لاعب بالاسم ده"));
+    else if (Social.found) box.append(row(Social.found.name, btn("إرسال طلب صداقة", () => sendRequest(Social.found))));
+    box.append(el("h3", "", "أصدقائي (" + Social.friends.size + ")"));
+    if (!Social.friends.size) box.append(row("لسه مفيش أصدقاء، ضيف صاحبك من البحث"));
+    for (const [uid, name] of Social.friends) {
+      const inside = Social.party.members.some(m => m.uid === uid);
+      box.append(row(name, inside ? el("small", "", "في المجموعة") : btn("دعوة", () => invite(uid)), btn("إزالة", () => removeFriend(uid), "sbtn red")));
+    }
+    if (inPartyNow()) box.append(el("h3", "", "المجموعة"), ...partyRows(), btn("مغادرة المجموعة", () => socialSend({ type:"party_leave" }), "secondary"));
+    if (focused) s.focus();
+  } else if (view === "notes") {
+    let count = 0;
+    for (const [from, v] of Social.invites) if (v.until > Date.now()) {
+      count++;
+      box.append(row(v.name + " بيدعوك لمجموعته", btn("قبول", () => acceptInvite(from)), btn("رفض", () => { socialSend({ type:"party_decline", from }); Social.invites.delete(from); paintSocial(); }, "sbtn red")));
+    }
+    for (const [id, n] of Object.entries(Social.notes).sort((a, b) => b[1].ts - a[1].ts)) {
+      count++;
+      const gone = () => Social.db.ref("notifications/" + Social.user.uid + "/" + id).remove();
+      box.append(n.type === "friend_request"
+        ? row(noteText(n), btn("قبول", () => acceptFriend(n.from, n.fromName)), btn("رفض", () => declineFriend(n.from), "sbtn red"))
+        : row(noteText(n), btn("تمام", gone)));
+    }
+    if (!count) box.append(row("مفيش إشعارات"));
+  } else if (view === "block") {
+    if (!inPartyNow()) return closePanel();
+    box.append(el("p", "", PARTY_BLOCK_MSG), ...partyRows());
+    if (!isLeader()) box.append(btn("مغادرة المجموعة", () => socialSend({ type:"party_leave" }), "primary"));
+  }
+}
+function partyRows() {
+  return Social.party.members.map(m => {
+    const me = m.uid === Social.user.uid;
+    const label = (m.uid === Social.party.leader ? "👑 " : "") + m.name + (me ? " (أنت)" : "") + (m.online ? "" : " • غير متصل");
+    return row(label, ...(!me && isLeader() ? [btn("طرد", () => socialSend({ type:"party_kick", uid:m.uid }), "sbtn red")] : []));
+  });
+}
+async function acceptInvite(from) {
+  if (brQueueActive || (brScene && state === "playing")) return toast("اخرج من الماتش الأول");
+  if (inRoom()) leaveRoom();
+  Social.invites.delete(from);
+  socialSend({ type:"party_token", token:await Social.user.getIdToken() });
+  socialSend({ type:"party_accept", from });
+  closePanel();
+}
+function paintSocial() {
+  const acc = $("socAccount");
+  acc.textContent = Social.user ? "👤 " + Social.name : "تسجيل الدخول";
+  $("socBell").style.display = $("socFriends").style.display = Social.user ? "" : "none";
+  $("socGuestOut").style.display = Social.guest && !Social.user ? "" : "none";
+  const n = Object.keys(Social.notes).length + [...Social.invites.values()].filter(v => v.until > Date.now()).length;
+  $("socBadge").textContent = n || ""; $("socBadge").style.display = n ? "" : "none";
+  paintPanel();
+}
+// منع الرومات المخصصة وإنت في مجموعة
+function partyBlocksRoom() {
+  if (!inPartyNow()) return false;
+  openPanel("block"); setRoomErr(PARTY_BLOCK_MSG); return true;
+}
+
+// ----- المنصات في اللوبي -----
+const lobbyScreen = [null, null, null];
+function lobbySlots(cam) {
+  const tx = 0, tz = 14, aspect = canvas.width / Math.max(1, canvas.height);
+  const dx = cam[0]-tx, dz = cam[2]-tz, d = Math.hypot(dx, dz) || 1;
+  const rx = dz/d, rz = -dx/d, gap = clamp(aspect*2.6, 1.9, 4.4), scale = clamp(aspect*1.1, .65, 1);
+  return [0, 1, -1].map(side => ({ x:tx + rx*gap*side - (side ? dx/d*1.2 : 0), z:tz + rz*gap*side - (side ? dz/d*1.2 : 0), scale: side ? scale*.94 : 1 }));
+}
+function lobbyOthers() { return inPartyNow() && Social.user ? Social.party.members.filter(m => m.uid !== Social.user.uid) : []; }
+function drawLobbyParty(cam) {
+  const sy = height(0, 14), others = lobbyOthers();
+  lobbySlots(cam).forEach((p, i) => {
+    const base = sy + .55, k = p.scale;
+    draw(lobbyDais, M4.trs(M, p.x, base-.25*k, p.z, 0, 0, 0, .62*k, .72, .62*k));
+    draw(lobbyHalo, M4.trs(M, p.x, base-.12*k, p.z, 0, clock*(i ? -.8 : 1), 0, .62*k, .72, .62*k), [1.35,1.42,1.5], true);
+    draw(shadow, M4.trs(M, p.x, base+.02, p.z, 0, 0, 0, .9*k, .7, .9*k), [.12,.72,.9], true, .5);
+    const face = Math.atan2(p.x-cam[0], p.z-cam[2]);   // الوش ناحية الكاميرا
+    const m = i ? others[i-1] : null;
+    if (!i || m) drawHuman(p.x, base, p.z, face, i ? (m.look || myLook()) : myLook(), Math.sin(clock*1.45 + i)*.05, 0, 0, 0, 1);
+    // مكان العنصر على الشاشة
+    const wx = p.x, wy = base + (i && !m ? 1.5 : 2.55), wz = p.z;
+    const mul = (a, v) => [0,1,2,3].map(r => a[r]*v[0] + a[4+r]*v[1] + a[8+r]*v[2] + a[12+r]*v[3]);
+    const c = mul(proj, mul(view, [wx, wy, wz, 1]));
+    lobbyScreen[i] = c[3] > 0 ? [(c[0]/c[3]*.5+.5)*innerWidth, (.5-c[1]/c[3]*.5)*innerHeight] : null;
+  });
+}
+function paintSlots() {
+  const inLobby = state === "lobby3D" && !document.body.classList.contains("showroom-page");
+  const inMenus = (state === "lobby3D" || state === "splash" || state === "locker3D" || state === "shop3D");
+  $("socBar").style.display = inMenus ? "flex" : "none";
+  const top = document.querySelector(".fnTopBar").getBoundingClientRect();
+  $("socBar").style.top = (top.height ? top.bottom + 8 : 14) + "px";
+  const host = $("partySlots");
+  host.style.display = inLobby && !$("playHub").classList.contains("show") && $("mapPickerModal").classList.contains("hidden") && !$("brQueuePanel").classList.contains("show") ? "block" : "none";
+  if (host.style.display === "none") return;
+  const others = lobbyOthers();
+  for (let i = 0; i < 3; i++) {
+    const node = host.children[i], at = lobbyScreen[i], m = i ? others[i-1] : null;
+    node.style.display = at && (i || inPartyNow()) ? "" : "none";
+    if (!at) continue;
+    node.style.left = at[0] + "px"; node.style.top = at[1] + "px";
+    const mine = !i && Social.user;
+    const text = i && !m ? "+" : (((i ? m.uid : mine && Social.user.uid) === Social.party.leader ? "👑 " : "") + (i ? m.name + (m.online ? "" : " …") : Social.name));
+    if (node.textContent !== text) node.textContent = text;
+    node.className = i && !m ? "slot plus" : "slot tagname";
+  }
+}
+function plusClicked(i) {
+  Sound.ui();
+  if (i && lobbyOthers()[i-1]) return openPanel("friends");
+  if (!Social.user) return showGate("guest");
+  if (inPartyNow() && !isLeader()) return toast("قائد المجموعة بس هو اللي يدعو");
+  openPanel("friends");
+}
+function initSocial() {
+  [...$("partySlots").children].forEach((node, i) => node.onclick = () => plusClicked(i));
+  $("socAccount").onclick = () => Social.user ? openPanel("account") : showGate(Social.guest ? "login" : "welcome");
+  $("socBell").onclick = () => openPanel("notes");
+  $("socFriends").onclick = () => openPanel("friends");
+  $("socGuestOut").onclick = endGuest;
+  $("socClose").onclick = closePanel;
+  setInterval(paintSlots, 50);
+  let guest = false; try { guest = sessionStorage.getItem("mo7_guest") === "1"; } catch (e) {}
+  if (guest) { Social.guest = true; paintSocial(); }
+  else showGate("welcome");
+  loadFirebase().catch(() => {});
+}
+initSocial();
 
 })();
 
