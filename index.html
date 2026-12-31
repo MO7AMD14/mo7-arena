@@ -194,6 +194,7 @@ body.inroom #leaveBtn2{display:inline-block}
 .tag{position:fixed;left:0;top:0;text-align:center;font-weight:900;font-size:.78rem;color:#fff;text-shadow:0 1px 4px #000;white-space:nowrap}
 .tag i{display:block;width:64px;height:7px;margin:2px auto 0;background:rgba(0,0,0,.6);border-radius:4px;overflow:hidden}
 .tag u{display:block;height:100%;background:#ef4444}
+.tag.mate{color:#7dd3fc}.tag.mate::before{content:"▼";display:block;color:#38bdf8;font-size:1.4rem;line-height:1}.tag.mate u{background:#38bdf8}
 body.inroom #timerBox{display:none}
 body.playing #timerBox{top:8px}
 body.inroom #radar{top:186px}body.inroom #fpsBox{top:348px}
@@ -467,6 +468,21 @@ body.touch #killFeed{bottom:200px}
 #carHelp{display:none;position:fixed;left:50%;bottom:110px;transform:translateX(-50%);z-index:12;background:#0008;padding:6px 12px;border-radius:8px;font-size:13px;white-space:nowrap;pointer-events:none}
 body.driving #crosshair{display:none!important}
 body.touch #carHelp{display:none!important}
+#killMsg{display:none;position:fixed;left:50%;top:62%;transform:translateX(-50%);z-index:13;padding:8px 18px;border-radius:10px;background:rgba(0,0,0,.65);border:1px solid #4ade80;color:#bbf7d0;font-weight:900;white-space:nowrap;pointer-events:none}
+#brModeBtns{display:none;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:6px 0 14px}
+#brModeBtns button{font:900 1.1rem inherit;font-family:inherit;padding:14px 4px;border-radius:12px;border:1px solid #facc15;background:#132237;color:#fff;cursor:pointer}
+#brModeBtns small{display:block;font-size:.65rem;font-weight:700;color:#cbd5e1;margin-top:4px}
+#touch .tb[data-act="window"]{display:none}
+body.riding #touch .tb[data-act="window"]{display:block}
+body.driving #touch .tb[data-act="weapon"],body.driving #touch .tb[data-act="grenade"]{display:none}
+#touch.mo7-editing .tb[data-act="window"]{display:block}
+/* ترتيب شاشة الهاتف: الصحة والأسلحة تحت في النص، والأزرار على الجنبين */
+body.touch #healthCard{top:auto;bottom:8px;left:50%;right:auto;transform:translateX(-50%);width:200px;min-width:0}
+body.touch #boostStatus{display:none}
+body.touch #hotbar{top:auto;bottom:72px;left:50%;transform:translateX(-50%) scale(.72);transform-origin:bottom center}
+body.touch #killFeed{bottom:auto;top:188px;left:12px}
+body.touch #killMsg{top:30%}
+@media(orientation:portrait){body.touch #healthCard{bottom:250px}body.touch #hotbar{bottom:316px}}
 </style>
 <meta name="description" content="لعبة طنطاوي (MO7 ARENA): لعبة تصويب ثلاثية الأبعاد مجانية في المتصفح، باتل رويال وغرف أونلاين مع أصحابك أو ضد الكمبيوتر بدون تحميل.">
 <meta property="og:type" content="website">
@@ -516,6 +532,7 @@ body.touch #carHelp{display:none!important}
   <div id="hitMarker"></div>
   <div id="carHud"><div>السرعة: <b id="carSpd">0</b> كم/س</div><div>النيترو: <b id="carNit">100</b>%</div><div>النقاط: <b id="carPts">0</b></div></div>
   <div id="carHelp"></div>
+  <div id="killMsg"></div>
   <div id="interactHint">اضغط [F] لالتقاط الغنيمة</div>
   <div id="ammoAlert">⚠️ خلصت الطلقات! جاري التعبئة التلقائية...</div>
   <div id="notif"></div>
@@ -713,7 +730,7 @@ body.touch #carHelp{display:none!important}
 <!-- Map Picker Modal (Shown only when pressing PLAY) -->
 <div id="playHub" aria-hidden="true"><div class="playHubInner"><div class="playHubKicker">MO7 ARENA • MODE SELECT</div><div class="playHubTitle">CHANGE <span>MODE</span></div><div class="playHubSub">اختار نمط اللعب. اختيار النمط يرجعك إلى اللوبي، وبدء المباراة يتم من PLAY.</div><div class="playHubCards"><button class="playHubCard rooms" id="hubRooms" type="button"><span class="emoji">🌐</span><strong>ROOM MATCHES</strong><small>الغرف العامة والخاصة والانضمام بكود أو اللعب ضد الكمبيوتر.</small><em>اختيار الرومات ←</em></button><button class="playHubCard br" id="hubBattleRoyale" type="button"><span class="emoji">🪂</span><strong>BATTLE ROYALE</strong><small>اختيار نمط باتل رويال وتجهيز طابور اللاعبين. اضغط PLAY من اللوبي لبدء البحث.</small><em>اختيار باتل رويال ←</em></button></div><button class="playHubClose" id="closePlayHub" type="button">إلغاء</button></div></div>
 <button id="busJumpBtn" type="button">🪂 انزل من الباص<small>SPACE</small></button>
-<div id="brQueuePanel" aria-live="polite"><strong>🪂 BATTLE ROYALE</strong><div id="brQueueText">جاري الاتصال...</div><button id="brQueueCancel" type="button">إلغاء البحث</button></div>
+<div id="brQueuePanel" aria-live="polite"><strong>🪂 BATTLE ROYALE</strong><div id="brModeBtns"><button type="button" data-mode="solo">سولو<small>كل واحد لوحده</small></button><button type="button" data-mode="duo">دو<small>فريق من 2</small></button><button type="button" data-mode="trio">تريو<small>فريق من 3</small></button></div><div id="brQueueText">جاري الاتصال...</div><button id="brQueueCancel" type="button">إلغاء البحث</button></div>
 
 <div id="mapPickerModal" class="overlay hidden">
   <div class="panel">
@@ -730,14 +747,12 @@ body.touch #carHelp{display:none!important}
 
 <div id="touch">
   <div id="stickBase"><div id="stickKnob"></div></div>
-  <button class="tb" data-act="fire" style="right:24px;bottom:74px;width:78px;height:78px;background:rgba(255,120,40,.52)">إطلاق</button>
-  <button class="tb" data-act="jump" style="right:116px;bottom:24px">قفز</button>
-  <button class="tb" data-act="leanR" style="right:116px;bottom:96px;background:rgba(56,189,248,.45)">ميل يمين</button>
-  <button class="tb" data-act="leanL" style="right:32px;bottom:164px;background:rgba(168,85,247,.45)">ميل يسار</button>
-  <button class="tb" data-act="chest" style="right:116px;bottom:164px;background:rgba(250,204,21,.4)">التقاط</button>
-  <button class="tb" data-act="weapon" style="right:186px;bottom:24px">تبديل</button>
-  <button class="tb" data-act="grenade" style="right:24px;bottom:250px;background:rgba(249,115,22,.62)">💣 قنبلة</button>
-  <button class="tb" data-act="slide" style="left:156px;bottom:24px">تزحلق</button>
+  <button class="tb" data-act="fire" style="right:22px;bottom:62px;width:84px;height:84px;background:rgba(255,120,40,.55)">إطلاق</button>
+  <button class="tb" data-act="jump" style="right:122px;bottom:24px;width:62px;height:62px">قفز</button>
+  <button class="tb" data-act="chest" style="right:128px;bottom:102px;width:62px;height:62px;background:rgba(250,204,21,.45)">التقاط</button>
+  <button class="tb" data-act="weapon" style="right:70px;bottom:164px">تبديل</button>
+  <button class="tb" data-act="grenade" style="right:8px;bottom:178px;background:rgba(249,115,22,.62)">قنبلة</button>
+  <button class="tb" data-act="window" style="right:200px;bottom:62px;width:62px;height:62px;background:rgba(56,189,248,.55)">الشباك</button>
   <button class="tb" data-act="pause" style="left:50%;top:128px;margin-left:-24px;width:46px;height:46px">❚❚</button>
 </div>
 
@@ -802,11 +817,13 @@ const remotePlayers = new Map();
 let myNetId = null, netSyncT = 0;
 let room = null, createVis = null;
 const inRoom = () => !!room;
+let myTeam = null, brMode = "solo";
+const isMate = rp => !!(brScene && rp && myTeam !== null && rp.team === myTeam);
 const netSend = d => { if (wsClient && wsClient.readyState === WebSocket.OPEN) wsClient.send(JSON.stringify(d)); };
 const netPlayer = p => {
   const pos = p.position || {};
   const isBot = !!p.isBot;
-  return { id:p.id, name:p.name || "لاعب", look:p.look, isBot,
+  return { id:p.id, name:p.name || "لاعب", look:p.look, isBot, team:p.team,
     x:Number.isFinite(Number(pos.x)) ? Number(pos.x) : 0,
     y:Number.isFinite(Number(pos.y)) ? Number(pos.y) : 0,
     z:Number.isFinite(Number(pos.z)) ? Number(pos.z) : 14,
@@ -898,6 +915,7 @@ function attachMultiplayerHandlers() {
       $("brQueuePanel").classList.remove("show");
       // Battle Royale sends its own player roster (it does not use room "joined").
       myNetId = msg.playerId || myNetId;
+      brMode = msg.mode || "solo"; myTeam = Number.isFinite(msg.team) ? msg.team : null; $("killFeed").textContent = "";
       worldSeedOverride = Number(msg.worldSeed) || null;
       remotePlayers.clear();
       (msg.players || []).forEach(p => {
@@ -1003,7 +1021,7 @@ function attachMultiplayerHandlers() {
       return;
     } else if (msg.type === "br_kill_confirmed") {
       P.elims = Number(msg.kills)||P.elims; P.score += 100; hud();
-      notify("إقصاء مؤكد! إجمالي الإقصاءات: " + P.elims);
+      showKill(msg.victimName, P.elims);
       return;
     } else if (msg.type === "br_state" && msg.id !== myNetId) {
       const rp = remotePlayers.get(msg.id);
@@ -1066,6 +1084,7 @@ function attachMultiplayerHandlers() {
         lootDrops.push({ id, x:Number(msg.pos[0])||0, y:Number(msg.pos[1])||0, z:Number(msg.pos[2])||0, item:null, isCrate:true, rot:0, crateItems:msg.items.slice(0, 6).map((item, i) => ({ id:String(i), item:String(item) })) });
       }
       if (rp && !brScene) killFeed(msg.killerId === myNetId ? SETTINGS.playerName : (remotePlayers.get(msg.killerId)||{}).name, rp.name);
+      if (rp && !brScene && msg.killerId === myNetId) showKill(rp.name, P.elims + (rp.dead ? 0 : 1));
       if (rp && !rp.dead) {
         const k = msg.killerId === myNetId ? P : remotePlayers.get(msg.killerId);
         rp.dead = true;
@@ -1708,7 +1727,7 @@ function buildWorld(name) {
   HALF = brBig ? 240 : 150; clusters = villageCenters(brBig ? BR_CLUSTERS : ROOM_FILL_CLUSTERS);
   map = MAPS[name] || MAPS.city; SETTINGS.map = name;
   [groundMesh, staticMesh, woodMesh, skyMesh].forEach(free);
-  solids = []; grid = new Map(); cars.forEach(c => free(c.mesh)); cars = []; drive = null; chests = []; lootDrops = []; grassPatches = []; treeCanopies = [];
+  solids = []; grid = new Map(); cars.forEach(c => { free(c.mesh); free(c.inner); }); cars = []; drive = null; ride = null; chests = []; lootDrops = []; grassPatches = []; treeCanopies = [];
   const sB = builder(), wB = builder(), reserved = [];
   let seed = Number(worldSeedOverride || (room && room.worldSeed) || (brScene && brScene.worldSeed)) || (Math.floor(Math.random()*2147483646)+1); const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   let ls = 4242; const lr = () => (ls = (ls * 16807) % 2147483647) / 2147483647;
@@ -1995,7 +2014,7 @@ function fall(e, dt, rad, tall) {
 function cast(o, d, max) {
   let best = max, n = null;
   for (const s of solids) {
-    if (s.car && s.car.driver) continue;
+    if (s.car && (s.car.driver || s.car.riders)) continue;
     let t0 = 0, t1 = best, axis = -1, sign = 0, miss = false;
     const lo = [s.x0,s.y0,s.z0], hi = [s.x1,s.y1,s.z1];
     for (let a = 0; a < 3; a++) {
@@ -2048,9 +2067,9 @@ function flowDir(x, z) {
 
 // ================= نظام قيادة وتفحيط العربيات =================
 const CAR_CFG = { acc:20, reverseMax:9, maxSpeed:26, turnRate:2.3, driftTurn:1.45, gripNormal:7.2, gripDrift:0.65, drag:0.35, nitroBoost:1.7, nitroDrain:28, nitroRegen:9 };
-let cars = [], drive = null, nearCar = null, carSmokes = [], carOutMsg = null, carSyncClock = 0;
+let cars = [], drive = null, ride = null, nearCar = null, carSmokes = [], carOutMsg = null, carSyncClock = 0;
 const carMine = new Set();
-function carMeshOf(color) {
+function carMeshOf(color, open) {
   return make(b => {
     const glass = [.16,.3,.4], dark = [.09,.1,.11], trimC = color.map(v => v*.72);
     const wheel = (x, y, z, side, rad) => {
@@ -2061,7 +2080,7 @@ function carMeshOf(color) {
     box(b, 0,.42,0, 2.3,.16,5.1, dark);
     box(b, 0,1.14,-1.85, 2.2,.1,1.4, trimC);
     box(b, 0,1.14,2, 2.2,.1,1.1, trimC);
-    const g = (p1,p2,p3,p4,n) => quad(b, p1,p2,p3,p4, n, glass);
+    const g = (p1,p2,p3,p4,n) => { if (!open) quad(b, p1,p2,p3,p4, n, glass); };
     g([-1.05,1.11,-1.25], [1.05,1.11,-1.25], [.92,1.86,-.65], [-.92,1.86,-.65], [0,.6,-.8]);
     g([1.05,1.11,1.5], [-1.05,1.11,1.5], [-.92,1.86,1.05], [.92,1.86,1.05], [0,.5,.85]);
     for (const i of [-1,1]) {
@@ -2091,7 +2110,7 @@ function placeCar(c) {
   c.solids.forEach(q => carCells(q, k => { if (!grid.has(k)) grid.set(k, []); grid.get(k).push(q); }));
 }
 function addCar(x, y, z, color) {
-  const c = { id:cars.length, x, y, z, yaw:Math.PI, home:[x, z], mesh:carMeshOf(color), driver:null, vx:0, vz:0, steer:0, nitro:100, lat:0, flame:false, drifting:false, combo:0 };
+  const c = { id:cars.length, x, y, z, yaw:Math.PI, home:[x, z], mesh:carMeshOf(color), driver:null, riders:0, color, inner:null, vx:0, vz:0, steer:0, nitro:100, lat:0, flame:false, drifting:false, combo:0 };
   c.solids = [0,1,2].map(() => ({ car:c }));
   carBoxes(c); c.solids.forEach(q => solids.push(q));
   cars.push(c);
@@ -2206,8 +2225,27 @@ function stepCarPhysics(c, dt) {
 function carData(c, out) {
   return { i:c.id, x:+c.x.toFixed(2), z:+c.z.toFixed(2), yaw:+c.yaw.toFixed(3), lat:+c.lat.toFixed(1), f:c.flame?1:0, s:c.drifting?1:0, out:out?1:0 };
 }
+// المقاعد: قدام جنب السواق، وورا (سولو والرومات: السواق بس)
+const SEATS = [null, { f:.15, s:1 }, { f:-1.0, s:-1 }];
+const carCapacity = () => brScene ? ({ duo:2, trio:3 })[brMode] || 1 : 1;
+const ridersOf = c => [...remotePlayers.values()].filter(p => !p.dead && p.ride && p.ride.i === c.id);
+function carSeatFor(c) {
+  const riders = ridersOf(c), driver = c.driver && remotePlayers.get(c.driver);
+  if ((driver && !isMate(driver)) || riders.some(p => !isMate(p))) return -1;
+  if (!c.driver && !riders.length) return 0;
+  for (let n = 1; n < carCapacity(); n++) if (!riders.some(p => p.ride.seat === n)) return n;
+  return -1;
+}
 function enterCar(c) {
-  if (drive || c.driver) return;
+  if (drive || ride) return;
+  const seat = carSeatFor(c);
+  if (seat < 0) return;
+  if (seat > 0) {
+    zoom(false); firing = false; P.lean = 0; P.slide = 0;
+    ride = { car:c, seat, lean:false };
+    c.inner = c.inner || carMeshOf(c.color, true);
+    return;
+  }
   zoom(false); firing = false;
   Object.assign(c, { driver:"me", vx:0, vz:0, steer:0, nitro:100, combo:0 });
   drive = { car:c, score:0, cam:null };
@@ -2230,6 +2268,25 @@ function exitCar() {
   Object.assign(P, { x:spot.x, z:spot.z, y:c.y, vy:0, ground:true });
   carMine.add(c.id); carOutMsg = { data:carData(c, true), n:5 };
 }
+function carSeatPos(c, seat, lean) {
+  const q = SEATS[seat], side = q.s*(lean ? 1.2 : .55), fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
+  return { x:c.x+fx*q.f-fz*side, z:c.z+fz*q.f+fx*side };
+}
+function rideUpdate() {
+  const p = carSeatPos(ride.car, ride.seat, ride.lean);
+  Object.assign(P, { x:p.x, z:p.z, y:ride.car.y+(ride.lean ? .1 : -.3), vy:0, vx:0, vz:0, ground:true });
+}
+function toggleLean() {
+  if (!ride) return;
+  ride.lean = !ride.lean; firing = false; zoom(false); Sound.lean(); rideUpdate();
+}
+function exitRide() {
+  if (!ride) return;
+  const c = ride.car, q = SEATS[ride.seat];
+  const t = { x:c.x-Math.cos(c.yaw)*q.s*2.4, z:c.z+Math.sin(c.yaw)*q.s*2.4, y:c.y };
+  push(t, .45, 2); ride = null;
+  Object.assign(P, { x:t.x, z:t.z, y:c.y, vy:0, ground:true });
+}
 function resetCar() {
   if (!drive) return;
   const c = drive.car;
@@ -2247,6 +2304,8 @@ function carTick(dt) {
     if (q.age >= q.life) carSmokes.splice(i, 1);
   }
   if (drive && state !== "playing" && state !== "paused") exitCar();
+  if (ride && state !== "playing" && state !== "paused") ride = null;
+  for (const c of cars) c.riders = (ride && ride.car === c ? 1 : 0) + ridersOf(c).length;
   for (const c of cars) if (c.driver && c.driver !== "me") {
     const rp = remotePlayers.get(c.driver);
     if (!rp || rp.dead) { c.driver = null; c.flame = c.drifting = false; c.lat = 0; }
@@ -2263,8 +2322,14 @@ function carTick(dt) {
   }
   const hud = $("carHud"), help = $("carHelp");
   const show = drive && state === "playing";
+  for (const [act, car, foot] of [["fire","نيترو","إطلاق"],["jump","تفحيط","قفز"],["chest","نزول","التقاط"]]) {
+    const b = document.querySelector('#touch .tb[data-act="' + act + '"]');
+    const t = drive || (ride && act === "chest") ? car : foot;
+    if (b && b.textContent !== t) b.textContent = t;
+  }
   hud.style.display = help.style.display = show ? "block" : "none";
   document.body.classList.toggle("driving", !!show);
+  document.body.classList.toggle("riding", !!ride && state === "playing");
   if (show) {
     $("carSpd").textContent = Math.round(Math.hypot(drive.car.vx, drive.car.vz)*3.6);
     $("carNit").textContent = Math.round(drive.car.nitro);
@@ -2274,6 +2339,7 @@ function carTick(dt) {
 }
 // مزامنة العربيات بين اللاعبين (بتتبعت جوه رسالة state)
 function carFields(msg) {
+  if (ride) msg.ride = { i:ride.car.id, seat:ride.seat, lean:ride.lean?1:0 };
   if (drive) msg.car = carData(drive.car);
   else if (carOutMsg) { msg.car = carOutMsg.data; if (--carOutMsg.n <= 0) carOutMsg = null; }
   if (carMine.size && clock - carSyncClock > 2) {
@@ -2296,12 +2362,12 @@ function carReceive(msg) {
   else for (const c of cars) if (c.driver === msg.id) { c.driver = null; c.flame = c.drifting = false; c.lat = 0; }
   if (Array.isArray(msg.parked)) msg.parked.forEach(d => set(d, false));
   const rp = remotePlayers.get(msg.id);
-  if (rp) rp.inCar = !!(msg.car && !msg.car.out);
+  if (rp) { rp.inCar = !!(msg.car && !msg.car.out); rp.ride = msg.ride && cars[msg.ride.i] && SEATS[msg.ride.seat] ? msg.ride : null; }
 }
 function drawCars(cam) {
   for (const c of cars) {
     if (Math.hypot(c.x-cam[0], c.z-cam[2]) > air.end+20) continue;
-    draw(c.mesh, M4.trs(M, c.x, c.y, c.z, 0, c.yaw+Math.PI, c.lat*.015));
+    draw(ride && ride.car === c ? c.inner : c.mesh, M4.trs(M, c.x, c.y, c.z, 0, c.yaw+Math.PI, c.lat*.015));
     if (c.flame) { const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw); draw(cube, M4.trs(M, c.x-fx*3.2, c.y+.65, c.z-fz*3.2, 0, c.yaw, 0, .32, .32, 1.1), [.38,.65,1], true); }
   }
 }
@@ -2347,9 +2413,10 @@ function randomSpawn() {
   return best;
 }
 // ---------- الأزرار القابلة للتغيير ----------
-const KEY_ACTIONS = [["KeyW","للأمام"],["KeyS","للخلف"],["KeyA","يسار"],["KeyD","يمين"],["ShiftLeft","جري"],["Space","قفز"],["KeyC","تزحلق"],["KeyQ","ميل يسار"],["KeyE","ميل يمين"],["KeyR","تلقيم"],["KeyF","التقاط / فتح"],["KeyV","فحص السلاح"],["KeyG","علامة أمامك"],["KeyM","الخريطة"],["Digit1","سلاح 1"],["Digit2","سلاح 2"],["Digit3","هيل"],["Digit4","شيلد"],["Digit5","قنبلة"]];
+const KEY_ACTIONS = [["KeyW","للأمام"],["KeyS","للخلف"],["KeyA","يسار"],["KeyD","يمين"],["ShiftLeft","جري"],["Space","قفز"],["KeyX","الطلوع من الشباك"],["KeyQ","ميل يسار"],["KeyE","ميل يمين"],["KeyR","تلقيم"],["KeyF","التقاط / فتح"],["KeyV","فحص السلاح"],["KeyG","علامة أمامك"],["KeyM","الخريطة"],["Mouse0","ضرب / استخدام"],["Mouse2","تصويب"],["Digit1","سلاح 1"],["Digit2","سلاح 2"],["Digit3","هيل"],["Digit4","شيلد"],["Digit5","قنبلة"]];
 const boundKey = a => (SETTINGS.keys && SETTINGS.keys[a]) || a;
-const keyName = a => boundKey(a).replace(/^Key|^Digit/, "");
+const MOUSE_NAMES = ["ماوس شمال","ماوس وسط","ماوس يمين","ماوس جانبي 1","ماوس جانبي 2"];
+const keyName = a => { const v = boundKey(a); return v.startsWith("Mouse") ? MOUSE_NAMES[v.slice(5)] || v : v.replace(/^Key|^Digit/, ""); };
 // يحول الزر المضغوط إلى الوظيفة المربوطة به
 function canon(code) {
   const hit = KEY_ACTIONS.find(([a]) => boundKey(a) === code);
@@ -2363,7 +2430,14 @@ function killFeed(killer, victim) {
   k.className = "k"; k.textContent = killer || "لاعب"; v.className = "v"; v.textContent = victim || "لاعب";
   row.append(k, document.createTextNode("  ➜  "), v); $("killFeed").append(row);
   while ($("killFeed").children.length > 5) $("killFeed").firstChild.remove();
-  setTimeout(() => row.remove(), 6000);
+  setTimeout(() => row.remove(), 5000);
+}
+let killMsgTimer = 0;
+function showKill(victim, count) {
+  const el = $("killMsg");
+  el.textContent = "قتلت " + (victim || "لاعب") + " • مجموع قتلاتك: " + count;
+  el.style.display = "block"; clearTimeout(killMsgTimer);
+  killMsgTimer = setTimeout(() => el.style.display = "none", 5000);
 }
 let brZone = null;
 function drawBigMap() {
@@ -2502,6 +2576,7 @@ function brEquipLoot(it) {
 }
 function interactF() {
   if (drive) { exitCar(); return; }
+  if (ride) { exitRide(); return; }
   if (!nearDrop && !nearChest && nearCar) { enterCar(nearCar); return; }
   if (nearDrop) {
     const d = nearDrop;
@@ -2546,6 +2621,7 @@ function reload() {
   P.reload = it.reload; Sound.reload(); notify("جاري التعبئة...");
 }
 function useAction() {
+  if (drive || (ride && !ride.lean)) return;
   if (P.slot === 4) { if (!SETTINGS.grenadeOwned) return notify("اشترِ قنبلة MO7 من متجر العتاد أولاً"); throwGrenade(); return; }
   const it = P.slots[P.slot];
   if (!it) return notify("إيدك فاضية! افتح تشيست [F] أو جهّز من المتجر");
@@ -2574,7 +2650,7 @@ function explodeGrenade(g) {
   Sound.tone(75,38,.42,"sawtooth",.24);
   for (const e of [...enemies]) if (Math.hypot(e.x-g.x,e.z-g.z)<radius && Math.abs(e.y-g.y)<5.5) killFoe(e);
   if (SETTINGS.entryMode !== "bots") {
-    for (const rp of remotePlayers.values()) if (!rp.dead && Math.hypot(rp.x-g.x,rp.z-g.z)<radius && Math.abs(rp.y-g.y)<5.5) {
+    for (const rp of remotePlayers.values()) if (!rp.dead && !isMate(rp) && Math.hypot(rp.x-g.x,rp.z-g.z)<radius && Math.abs(rp.y-g.y)<5.5) {
       if (wsClient && wsClient.readyState===WebSocket.OPEN) wsClient.send(JSON.stringify({type:"mp_ko",killerId:myNetId,victimId:rp.id}));
       rp.dead=true; addCorpse(rp.x,rp.y,rp.z,rp.yaw,rp.look||myLook(),P); P.elims++; P.score+=100;
     }
@@ -2583,6 +2659,7 @@ function explodeGrenade(g) {
 }
 function damageFoe(e, dmg) { if (e.hp <= 0) return; e.alerted = true; e.hp -= dmg; e.flash = .12; if (e.hp <= 0) return killFoe(e); }
 function fireWeapon() {
+  if (drive || (ride && !ride.lean)) return;
   const i = P.slot, w = P.slots[i];
   if (!w || w.kind || P.cool > 0 || P.reload > 0 || P.swapAnim > .4) return;
   if (P.ammo[i] <= 0) { emptyAlertT = 1.6; Sound.empty(); reload(); return; }
@@ -2607,7 +2684,7 @@ function fireWeapon() {
     }
     if (SETTINGS.entryMode !== "bots") {
       for (const rp of remotePlayers.values()) {
-        if (rp.dead) continue;
+        if (rp.dead || isMate(rp)) continue;
         const ox = rp.x-eye[0], oz = rp.z-eye[2], a = d[0]*d[0]+d[2]*d[2]; if (a < 1e-6) continue;
         const t = (ox*d[0]+oz*d[2])/a, y = eye[1]+d[1]*t - rp.y;
         const ls = y > 1 ? (rp.lean || 0)*(.25 + (y-.92)*.39) : 0;
@@ -2623,7 +2700,7 @@ function fireWeapon() {
       Sound.tone(65,32,.62,"sawtooth",.32);
       for (const target of [...enemies]) if (Math.hypot(target.x-end[0],target.z-end[2]) <= radius && Math.abs(target.y-end[1]) < 8) killFoe(target);
       if (SETTINGS.entryMode !== "bots") for (const rp of remotePlayers.values()) {
-        if (!rp.dead && Math.hypot(rp.x-end[0],rp.z-end[2]) <= radius && Math.abs(rp.y-end[1]) < 8 && wsClient && wsClient.readyState===WebSocket.OPEN) {
+        if (!rp.dead && !isMate(rp) && Math.hypot(rp.x-end[0],rp.z-end[2]) <= radius && Math.abs(rp.y-end[1]) < 8 && wsClient && wsClient.readyState===WebSocket.OPEN) {
           wsClient.send(JSON.stringify({type:"mp_hit",targetId:rp.id,dmg:99999,weapon:(P.slots[P.slot]&&P.slots[P.slot].id)||"unknown"}));
         }
       }
@@ -2860,15 +2937,16 @@ function update(dt) {
     if (!c.opened && !c.pending && Math.hypot(c.x-P.x, c.z-P.z) < 3.0 && Math.abs(c.y-P.y) < 2.2) nearChest = c;
   }
   nearCar = null;
-  if (!drive && !(brScene && brScene.phase !== "active")) {
+  if (!drive && !ride && !(brScene && brScene.phase !== "active")) {
     let best = 3.8;
-    for (const c of cars) { const d = Math.hypot(c.x-P.x, c.z-P.z); if (d < best && !c.driver && Math.abs(c.y-P.y) < 2) { best = d; nearCar = c; } }
+    for (const c of cars) { const d = Math.hypot(c.x-P.x, c.z-P.z); if (d < best && carSeatFor(c) >= 0 && Math.abs(c.y-P.y) < 2) { best = d; nearCar = c; } }
   }
-  if (drive) { nearDrop = null; nearChest = null; }
+  if (drive || ride) { nearDrop = null; nearChest = null; }
   const hint = $("interactHint");
   if (nearDrop) { hint.textContent = nearDrop.isCrate ? "اضغط [F] لفتح صندوق أغراض اللاعب" : "اضغط [F] لالتقاط: " + (nearDrop.item ? nearDrop.item.name : "غنيمة"); hint.style.display = "block"; }
   else if (nearChest) { hint.textContent = "اضغط [F] لفتح الصندوق"; hint.style.display = "block"; }
   else if (nearCar) { hint.textContent = "اضغط [F] لركوب العربية"; hint.style.display = "block"; }
+  else if (ride) { hint.textContent = (ride.lean ? "اضغط " + keyName("KeyX") + " للرجوع جوه" : "اضغط " + keyName("KeyX") + " للطلوع من الشباك") + " • [F] للنزول"; hint.style.display = "block"; }
   else hint.style.display = "none";
   hint.textContent = keyText(hint.textContent);
   if (mapOpen()) drawBigMap();
@@ -2879,6 +2957,7 @@ function update(dt) {
   const run = keys.ShiftLeft || keys.ShiftRight || stick.y < -.92, spd = run ? 11.2 : 7.5;
   const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw), l = Math.max(1, Math.hypot(f, s));
   if (drive) driveUpdate(dt);
+  else if (ride) rideUpdate();
   else {
   const tall = P.slide > 0 ? 1.2 : 2, bx = P.x, bz = P.z;
   if (P.slide > 0) { const v = 18*(P.slide/.72+.3); move(P, P.sdx*v*dt, P.sdz*v*dt, .45, tall); }
@@ -2975,15 +3054,16 @@ function drawChest(c) {
 }
 function drawTags(eye) {
   const host = $("tags"); let i = 0;
-  if (eye && inRoom()) for (const rp of remotePlayers.values()) {
-    if (rp.dead) continue;
+  if (eye && (inRoom() || brScene)) for (const rp of remotePlayers.values()) {
+    const mate = isMate(rp);
+    if (rp.dead || (brScene && !mate)) continue;
     const p = [rp.x, rp.y+2.3, rp.z], v = [p[0]-eye[0], p[1]-eye[1], p[2]-eye[2]], l = Math.hypot(...v) || 1;
-    if (l > 70 || cast(eye, v.map(q => q/l), l).t < l - .1) continue;
+    if (!mate && (l > 70 || cast(eye, v.map(q => q/l), l).t < l - .1)) continue;
     const at = (m, q) => [0,1,2,3].map(r => m[r]*q[0] + m[4+r]*q[1] + m[8+r]*q[2] + m[12+r]*q[3]);
     const c = at(proj, at(view, [...p, 1])); if (c[3] <= 0) continue;
     let el = host.children[i];
     if (!el) { el = document.createElement("div"); el.className = "tag"; el.append(document.createElement("span"), document.createElement("i")); el.lastChild.append(document.createElement("u")); host.append(el); }
-    el.firstChild.textContent = rp.name; el.lastChild.firstChild.style.width = clamp((rp.hp + (rp.shield || 0)) / (MAX_HP + 100) * 100, 0, 100) + "%";
+    el.classList.toggle("mate", mate); el.firstChild.textContent = rp.name; el.lastChild.firstChild.style.width = clamp((rp.hp + (rp.shield || 0)) / (MAX_HP + 100) * 100, 0, 100) + "%";
     el.style.transform = "translate(" + (c[0]/c[3]+1)/2*innerWidth + "px," + (1-c[1]/c[3])/2*innerHeight + "px) translate(-50%,-100%)";
     el.style.display = "block"; i++;
   }
@@ -3124,7 +3204,7 @@ function render() {
     drawHuman(e.x, e.y, e.z, e.yaw, e.flash > 0 ? { ...e.look, shirt:[1.6,1.4,.7], skin:[1.5,1.2,.9] } : e.look, e.walk);
   }
   for (const rp of remotePlayers.values()) {
-    if (rp.dead || rp.inCar) continue;
+    if (rp.dead || rp.inCar || (rp.ride && !rp.ride.lean)) continue;
     const ry = rp.isBot && brScene ? height(rp.x, rp.z) : rp.y;
     draw(shadow, M4.trs(M, rp.x, ry+.03, rp.z), undefined, true, .42);
     const lk = rp.look || myLook();
@@ -3166,7 +3246,7 @@ function render() {
   }
   if (!isShowroom) drawCarSmoke();
   drawTags(state === "playing" ? cam : null);
-  if (!inGame || drive) return;
+  if (!inGame || drive || (ride && !ride.lean)) return;
   gl.clear(gl.DEPTH_BUFFER_BIT);
   M4.perspective(proj, 1, aspect, .05, 10); gl.uniformMatrix4fv(U.uProj, false, proj);
   gl.uniformMatrix4fv(U.uView, false, M4.identity(view));
@@ -3223,12 +3303,17 @@ addEventListener("keydown", e => {
   if (e.code === "Escape" && mo7OpenCrateId !== null) return mo7CloseDeathCrate();
   if (e.code === "Escape") { if (state === "playing") pause(); else if (state === "paused") resume(); return; }
   if (state !== "playing") return;
-  e.preventDefault(); const code = canon(e.code);
-  if (code === "KeyM") { if (!e.repeat) toggleMap(); return; }
+  e.preventDefault(); pressAction(canon(e.code), e.repeat);
+});
+function pressAction(code, repeat) {
+  if (code === "KeyM") { if (!repeat) toggleMap(); return; }
   if (mapOpen()) return;
   keys[code] = true;
-  if (drive) { if (!e.repeat) { if (code === "KeyR") resetCar(); if (code === "KeyF") exitCar(); } return; }
+  if (code === "Mouse0") { if (!drive) primaryDown(); return; }
+  if (code === "Mouse2") { if (!drive) zoom(true); return; }
+  if (drive) { if (!repeat) { if (code === "KeyR") resetCar(); if (code === "KeyF") exitCar(); } return; }
   const n = /^(Digit|Numpad)([1-5])$/.exec(code); if (n) switchSlot(n[2]-1);
+  if (ride) { if (!repeat && code === "KeyX") toggleLean(); if (!repeat && code === "KeyF") exitRide(); if (code === "KeyR") reload(); return; }
   if (code === "KeyQ" || code === "KeyE") Sound.lean();
   if (code === "KeyR") reload();
   if (code === "KeyF") interactF();
@@ -3237,9 +3322,18 @@ addEventListener("keydown", e => {
   } else if (code === "Space" && P.ground) {
     P.vy = 9.2; P.ground = false; P.slide = 0; Sound.jump();
   }
-  if (code === "KeyC" && P.ground && P.slide <= 0) { const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw); P.sdx = -sy; P.sdz = -cy; P.slide = .72; Sound.slide(); }
-});
-addEventListener("keyup", e => { keys[canon(e.code)] = false; });
+}
+function primaryDown() {
+  const c = lootDrops.find(d => d.isCrate && Math.hypot(d.x-P.x, d.z-P.z) < 2.8 && Math.abs(d.y-P.y) < 2.8);
+  if (c && !ride) { nearDrop = c; interactF(); return; }
+  firing = true; useAction();
+}
+function releaseAction(code) {
+  keys[code] = false;
+  if (code === "Mouse0") firing = false;
+  if (code === "Mouse2" && state === "playing") zoom(false);
+}
+addEventListener("keyup", e => { releaseAction(canon(e.code)); });
 addEventListener("mousemove", e => {
   if (state !== "playing") return;
   const locked = document.pointerLockElement === canvas; if (!locked && !mouseLook) return;
@@ -3252,16 +3346,12 @@ addEventListener("mousemove", e => {
 });
 canvas.addEventListener("mousedown", e => {
   if (state !== "playing" || touchOn()) return;
+  e.preventDefault();
   Sound.init(); if (document.pointerLockElement !== canvas) { mouseLook = { x:e.clientX, y:e.clientY }; lock(); }
-  if (drive) return;
-  if (e.button === 0) {
-    const c = lootDrops.find(d => d.isCrate && Math.hypot(d.x-P.x, d.z-P.z) < 2.8 && Math.abs(d.y-P.y) < 2.8);
-    if (c) { nearDrop = c; interactF(); return; }
-    firing = true; useAction();
-  }
-  if (e.button === 2) zoom(true);
+  if (mapOpen()) return;
+  pressAction(canon("Mouse" + e.button), false);
 });
-addEventListener("mouseup", e => { if (e.button === 0) firing = false; if (e.button === 2 && state === "playing") zoom(false); if (e.button === 0 && document.pointerLockElement !== canvas) mouseLook = null; });
+addEventListener("mouseup", e => { releaseAction(canon("Mouse" + e.button)); if (e.button >= 3) e.preventDefault(); if (e.button === 0 && document.pointerLockElement !== canvas) mouseLook = null; });
 addEventListener("contextmenu", e => e.preventDefault());
 addEventListener("wheel", e => { if (state === "playing" && !drive) switchSlot((P.slot + (e.deltaY > 0 ? 1 : -1) + 5) % 5); }, { passive:true });
 
@@ -3275,7 +3365,7 @@ function moveStick(e) { const r = $("stickBase").getBoundingClientRect(); let x 
 pad.addEventListener("pointerdown", e => {
   e.preventDefault(); Sound.init(); if (state !== "playing") return;
   const act = e.target.dataset.act, role = act || (e.target.closest("#stickBase") ? "stick" : "look");
-  if (drive && act && act !== "pause" && act !== "chest") { if (act === "slide" || act === "jump") keys.ShiftLeft = true; if (act === "fire" || act === "weapon") keys.KeyE = true; fingers.set(e.pointerId, { role:"car", act }); return; }
+  if (drive && act && act !== "pause" && act !== "chest" && act !== "window") { if (act === "jump") keys.ShiftLeft = true; if (act === "fire" || act === "weapon") keys.KeyE = true; fingers.set(e.pointerId, { role:"car", act }); return; }
   fingers.set(e.pointerId, { role, x:e.clientX, y:e.clientY }); try { pad.setPointerCapture(e.pointerId); } catch (x) {}
   if (role === "stick") moveStick(e);
   if (act === "fire") { firing = true; useAction(); }
@@ -3284,10 +3374,10 @@ pad.addEventListener("pointerdown", e => {
   if (act === "leanL") { keys.KeyQ = true; Sound.lean(); }
   if (act === "leanR") { keys.KeyE = true; Sound.lean(); }
   if (act === "chest") interactF();
+  if (act === "window") toggleLean();
   if (act === "inspect") mo7Inspect();
   if (act === "weapon") switchSlot((P.slot+1) % 5);
   if (act === "grenade") { switchSlot(4); useAction(); }
-  if (act === "slide" && P.ground && P.slide <= 0) { const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw); P.sdx = -sy; P.sdz = -cy; P.slide = .72; Sound.slide(); }
   if (act === "pause") pause();
 });
 pad.addEventListener("pointermove", e => {
@@ -3497,6 +3587,7 @@ function updateBattleRoyalePhase(msg = {}) {
   } else if (msg.message) notify(msg.message);
 }
 async function joinBattleRoyaleQueue() {
+  $("brModeBtns").style.display = "none"; $("brQueueText").style.display = "";
   if (brQueueActive) { $("brQueuePanel").classList.add("show"); return; }
   if (inRoom()) { netSend({ type:"leave" }); room = null; remotePlayers.clear(); }
   isStartingMatch = true;
@@ -3514,7 +3605,7 @@ async function joinBattleRoyaleQueue() {
         wsClient.addEventListener("error", () => { clearTimeout(timeout); reject(new Error("تعذر الاتصال بسيرفر Render")); }, { once:true });
       });
     }
-    netSend({ type:"br_join", name:SETTINGS.playerName, look:myLook() });
+    netSend({ type:"br_join", mode:SETTINGS.brMode || "solo", name:SETTINGS.playerName, look:myLook() });
     brQueueActive = true;
     setBRQueueText("تم إرسال طلب الانضمام. جاري انتظار تأكيد السيرفر...");
   } catch (e) {
@@ -3530,10 +3621,14 @@ function cancelBattleRoyaleQueue() {
   setBRQueueText("تم إلغاء البحث عن مباراة.");
 }
 $("brQueueCancel").onclick = cancelBattleRoyaleQueue;
+function openBRModes() {
+  $("brModeBtns").style.display = "grid"; $("brQueueText").style.display = "none"; $("brQueuePanel").classList.add("show");
+}
+document.querySelectorAll("#brModeBtns button").forEach(b => b.onclick = () => { SETTINGS.brMode = b.dataset.mode; save(); joinBattleRoyaleQueue(); });
 
 function onPlayClicked() {
   Sound.init(); setRoomErr("");
-  if (SETTINGS.playMode === "battleRoyale") return joinBattleRoyaleQueue();
+  if (SETTINGS.playMode === "battleRoyale") return brQueueActive ? joinBattleRoyaleQueue() : openBRModes();
   if (inRoom()) return enterMatch();
   const mode = SETTINGS.entryMode || "random";
   if (mode === "join" && cleanCode($("roomCodeInput").value).length < 4) {
@@ -3788,12 +3883,12 @@ function mo7UpdateExtra(dt) {
 function mo7SaveTouchLayout() {
   const data=[];
   document.querySelectorAll("#touch .tb").forEach((b,i)=>data.push({left:b.style.left||"",right:b.style.right||"",top:b.style.top||"",bottom:b.style.bottom||"",action:b.dataset.act||""}));
-  try{localStorage.setItem("mo7_touch_layout_v2",JSON.stringify(data));}catch(_){}
+  try{localStorage.setItem("mo7_touch_layout_v3",JSON.stringify(data));}catch(_){}
 }
 function mo7LoadTouchLayout() {
-  let data=[];try{data=JSON.parse(localStorage.getItem("mo7_touch_layout_v2")||"[]")}catch(_){}
+  let data=[];try{data=JSON.parse(localStorage.getItem("mo7_touch_layout_v3")||"[]")}catch(_){}
   if(!Array.isArray(data))return;
-  document.querySelectorAll("#touch .tb").forEach((b,i)=>{const d=data[i];if(!d)return;["left","right","top","bottom"].forEach(k=>{if(d[k]!==undefined)b.style[k]=d[k];});if(d.action){b.dataset.act=d.action;const labels={fire:"إطلاق",jump:"قفز",leanR:"ميل يمين",leanL:"ميل يسار",chest:"التقاط",weapon:"تبديل",grenade:"قنبلة",slide:"تزحلق",pause:"إيقاف",inspect:"فحص"};b.textContent=labels[d.action]||b.textContent;}});
+  document.querySelectorAll("#touch .tb").forEach((b,i)=>{const d=data[i];if(!d)return;["left","right","top","bottom"].forEach(k=>{if(d[k]!==undefined)b.style[k]=d[k];});if(d.action){b.dataset.act=d.action;const labels={fire:"إطلاق",jump:"قفز",leanR:"ميل يمين",leanL:"ميل يسار",chest:"التقاط",weapon:"تبديل",grenade:"قنبلة",window:"الشباك",pause:"إيقاف",inspect:"فحص"};b.textContent=labels[d.action]||b.textContent;}});
 }
 function mo7ToggleControlEdit() {
   mo7ControlEdit=!mo7ControlEdit;
@@ -3804,7 +3899,7 @@ function mo7ToggleControlEdit() {
     document.querySelectorAll("#touch .tb").forEach(b=>{
       b.onpointerdown=e=>{e.preventDefault();e.stopPropagation();b.setPointerCapture(e.pointerId);const r=b.getBoundingClientRect();b.dataset.dragX=e.clientX-r.left;b.dataset.dragY=e.clientY-r.top;};
       b.onpointermove=e=>{if(!b.hasPointerCapture(e.pointerId))return;const x=e.clientX-(+b.dataset.dragX||0),y=e.clientY-(+b.dataset.dragY||0);b.style.left=Math.max(0,x)+"px";b.style.top=Math.max(0,y)+"px";b.style.right="auto";b.style.bottom="auto";};
-      const cycle=()=>{const actions=[["fire","إطلاق"],["jump","قفز"],["leanR","ميل يمين"],["leanL","ميل يسار"],["chest","التقاط"],["weapon","تبديل"],["grenade","قنبلة"],["slide","تزحلق"],["pause","إيقاف"],["inspect","فحص"]];let n=actions.findIndex(a=>a[0]===b.dataset.act);n=(n+1)%actions.length;b.dataset.act=actions[n][0];b.textContent=actions[n][1];};
+      const cycle=()=>{const actions=[["fire","إطلاق"],["jump","قفز"],["leanR","ميل يمين"],["leanL","ميل يسار"],["chest","التقاط"],["weapon","تبديل"],["grenade","قنبلة"],["window","الشباك"],["pause","إيقاف"],["inspect","فحص"]];let n=actions.findIndex(a=>a[0]===b.dataset.act);n=(n+1)%actions.length;b.dataset.act=actions[n][0];b.textContent=actions[n][1];};
       b.ondblclick=cycle; b.oncontextmenu=e=>{e.preventDefault();cycle();};
     });
     const tag=$("mo7ControlEditor").firstElementChild;
@@ -3832,7 +3927,7 @@ if(mo7SettingsHost&&!$("mo7ExtraSettings")){
 
 if (mo7SettingsHost) {
   const box2 = document.createElement("div"); box2.className = "mo7-tool-panel";
-  box2.innerHTML = '<h3 style="color:#fde047">⌨️ أزرار اللعب (اضغط على الوظيفة ثم الزر الجديد)</h3><div id="keyList"></div><button id="keyReset" type="button" style="margin-top:8px">استرجاع الافتراضي</button>';
+  box2.innerHTML = '<h3 style="color:#fde047">⌨️ أزرار اللعب (اضغط على الوظيفة ثم زر الكيبورد أو الماوس)</h3><div id="keyList"></div><button id="keyReset" type="button" style="margin-top:8px">استرجاع الافتراضي</button>';
   mo7SettingsHost.appendChild(box2);
   let waiting = null;
   const paint = () => {
@@ -3846,28 +3941,29 @@ if (mo7SettingsHost) {
     const lean = $("boostStatus"); if (lean) lean.textContent = "↔️ ميلان الرأس: " + keyName("KeyQ") + " يسار / " + keyName("KeyE") + " يمين";
     const jump = $("busJumpBtn").querySelector("small"); if (jump) jump.textContent = keyName("Space").toUpperCase();
   };
+  const assign = code => {
+    SETTINGS.keys = Object.assign({}, SETTINGS.keys);
+    const other = KEY_ACTIONS.find(([a]) => a !== waiting && boundKey(a) === code);
+    if (other) SETTINGS.keys[other[0]] = boundKey(waiting);
+    SETTINGS.keys[waiting] = code; save();
+  };
   addEventListener("keydown", e => {
     if (!waiting) return;
     e.preventDefault(); e.stopImmediatePropagation();
-    if (e.code !== "Escape") {
-      SETTINGS.keys = Object.assign({}, SETTINGS.keys);
-      const other = KEY_ACTIONS.find(([a]) => a !== waiting && boundKey(a) === e.code);
-      if (other) SETTINGS.keys[other[0]] = boundKey(waiting);
-      SETTINGS.keys[waiting] = e.code; save();
-    }
+    if (e.code !== "Escape") assign(e.code);
     waiting = null; paint();
+  }, true);
+  let swallow = 0;
+  addEventListener("mousedown", e => {
+    if (!waiting) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    assign("Mouse" + e.button); waiting = null; swallow = Date.now(); paint();
+  }, true);
+  for (const type of ["click","auxclick","mouseup"]) addEventListener(type, e => {
+    if (Date.now() - swallow < 400) { e.preventDefault(); e.stopImmediatePropagation(); }
   }, true);
   $("keyReset").onclick = () => { SETTINGS.keys = {}; waiting = null; save(); paint(); };
   paint();
-}
-
-// Add inspect action to mobile controls; this is a separate action, not a quick weapon swap.
-const mo7Touch=$("touch");
-if(mo7Touch&&!mo7Touch.querySelector('[data-act="inspect"]')){
-  const b=document.createElement("button");b.className="tb";b.dataset.act="inspect";b.textContent="فحص";
-  b.style.cssText="left:24px;bottom:164px;background:rgba(234,179,8,.48)";
-  mo7Touch.appendChild(b);
-  mo7LoadTouchLayout();
 }
 
 // Keep the original combat logic and add feedback around it.
