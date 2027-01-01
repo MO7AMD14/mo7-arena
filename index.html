@@ -504,7 +504,22 @@ body.touch #killMsg{top:30%}
 @media(max-height:520px){#socBar{top:58px;right:8px}#socBar button{padding:6px 9px;font-size:.72rem}#partySlots .plus{width:44px;height:44px;font-size:1.5rem}}
 body:not(.playing) #busJumpBtn{display:none!important}
 @media(max-height:520px){#lobbyOverlay .lobbyBottom{justify-content:flex-end;align-items:flex-end}#lobbyOverlay .fnPlayCard{width:185px;min-width:0;padding:5px 7px}#lobbyOverlay .fnPlayCard button{font-size:.75rem;padding:7px}}
-@media(orientation:portrait){body.touch #healthCard{bottom:250px}body.touch #hotbar{bottom:316px}}
+/* أزرار الهاتف: الحجم والمكان بيتحسبوا من حجم الشاشة */
+body.touch,#touch{--u:clamp(42px,14vmin,62px)}
+#touch .tb{width:var(--u);height:var(--u);padding:0}
+#touch .tb[data-act="fire"]{width:calc(var(--u)*1.35);height:calc(var(--u)*1.35);right:14px;bottom:calc(var(--u)*.7);background:rgba(255,120,40,.55)}
+#touch .tb[data-act="jump"]{right:calc(var(--u)*1.35 + 22px);bottom:10px}
+#touch .tb[data-act="chest"]{right:calc(var(--u)*1.35 + 22px);bottom:calc(var(--u) + 20px);background:rgba(250,204,21,.45)}
+#touch .tb[data-act="grenade"]{right:14px;bottom:calc(var(--u)*2.05 + 12px);background:rgba(249,115,22,.62)}
+#touch .tb[data-act="window"]{right:calc(var(--u)*1.35 + 22px);bottom:calc(var(--u)*2 + 30px);background:rgba(56,189,248,.55)}
+#touch .tb[data-act="pause"]{right:14px;top:calc(52px + env(safe-area-inset-top,0px));width:40px;height:40px}
+body.touch #healthCard{top:auto;bottom:6px;left:50%;right:auto;transform:translateX(-50%);width:min(210px,34vw);min-width:0;padding:4px 9px}
+body.touch #hotbar{top:auto;bottom:66px;left:50%;transform:translateX(-50%);gap:3px;max-width:none}
+body.touch #hotbar .hslot{width:clamp(44px,8.4vw,70px);padding:3px 4px;gap:0;border-radius:9px}
+body.touch #hotbar .hslot .hkey{display:none}
+body.touch #hotbar .hslot .hname,body.touch #hotbar .hslot .hammo{font-size:.62rem}
+@media(orientation:portrait){body.touch #healthCard{bottom:calc(var(--u)*3 + 60px);width:min(230px,60vw)}body.touch #hotbar{bottom:calc(var(--u)*3 + 122px)}body.touch #hotbar .hslot{width:clamp(56px,17vw,76px)}}
+@media(orientation:portrait) and (max-width:420px){body.touch.playing #timerBox{left:auto;right:8px;transform:none;top:100px;min-width:80px;padding:5px 8px}}
 </style>
 <meta name="description" content="لعبة طنطاوي (MO7 ARENA): لعبة تصويب ثلاثية الأبعاد مجانية في المتصفح، باتل رويال وغرف أونلاين مع أصحابك أو ضد الكمبيوتر بدون تحميل.">
 <meta property="og:type" content="website">
@@ -769,13 +784,12 @@ body:not(.playing) #busJumpBtn{display:none!important}
 
 <div id="touch">
   <div id="stickBase"><div id="stickKnob"></div></div>
-  <button class="tb" data-act="fire" style="right:22px;bottom:62px;width:84px;height:84px;background:rgba(255,120,40,.55)">إطلاق</button>
-  <button class="tb" data-act="jump" style="right:122px;bottom:24px;width:62px;height:62px">قفز</button>
-  <button class="tb" data-act="chest" style="right:128px;bottom:102px;width:62px;height:62px;background:rgba(250,204,21,.45)">التقاط</button>
-  <button class="tb" data-act="weapon" style="right:70px;bottom:164px">تبديل</button>
-  <button class="tb" data-act="grenade" style="right:8px;bottom:178px;background:rgba(249,115,22,.62)">قنبلة</button>
-  <button class="tb" data-act="window" style="right:200px;bottom:62px;width:62px;height:62px;background:rgba(56,189,248,.55)">الشباك</button>
-  <button class="tb" data-act="pause" style="left:50%;top:128px;margin-left:-24px;width:46px;height:46px">❚❚</button>
+  <button class="tb" data-act="fire">إطلاق</button>
+  <button class="tb" data-act="jump">قفز</button>
+  <button class="tb" data-act="chest">التقاط</button>
+  <button class="tb" data-act="grenade">قنبلة</button>
+  <button class="tb" data-act="window">الشباك</button>
+  <button class="tb" data-act="pause">❚❚</button>
 </div>
 
 <div id="topBar">
@@ -3390,6 +3404,11 @@ function moveStick(e) { const r = $("stickBase").getBoundingClientRect(); let x 
 pad.addEventListener("pointerdown", e => {
   e.preventDefault(); Sound.init(); if (state !== "playing") return;
   const act = e.target.dataset.act, role = act || (e.target.closest("#stickBase") ? "stick" : "look");
+  // لمس خانة السلاح يبدل له (طبقة اللمس فوق الخانات)
+  if (!act && !drive) {
+    const slot = [...document.querySelectorAll("#hotbar .hslot")].findIndex(el => { const r = el.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top - 6 && e.clientY <= r.bottom + 6; });
+    if (slot >= 0) return switchSlot(slot);
+  }
   if (drive && act && act !== "pause" && act !== "chest" && act !== "window") { if (act === "jump") keys.ShiftLeft = true; if (act === "fire" || act === "weapon") keys.KeyE = true; fingers.set(e.pointerId, { role:"car", act }); return; }
   fingers.set(e.pointerId, { role, x:e.clientX, y:e.clientY }); try { pad.setPointerCapture(e.pointerId); } catch (x) {}
   if (role === "stick") moveStick(e);
@@ -3916,10 +3935,10 @@ function mo7UpdateExtra(dt) {
 function mo7SaveTouchLayout() {
   const data=[];
   document.querySelectorAll("#touch .tb").forEach((b,i)=>data.push({left:b.style.left||"",right:b.style.right||"",top:b.style.top||"",bottom:b.style.bottom||"",action:b.dataset.act||""}));
-  try{localStorage.setItem("mo7_touch_layout_v3",JSON.stringify(data));}catch(_){}
+  try{localStorage.setItem("mo7_touch_layout_v4",JSON.stringify(data));}catch(_){}
 }
 function mo7LoadTouchLayout() {
-  let data=[];try{data=JSON.parse(localStorage.getItem("mo7_touch_layout_v3")||"[]")}catch(_){}
+  let data=[];try{data=JSON.parse(localStorage.getItem("mo7_touch_layout_v4")||"[]")}catch(_){}
   if(!Array.isArray(data))return;
   document.querySelectorAll("#touch .tb").forEach((b,i)=>{const d=data[i];if(!d)return;["left","right","top","bottom"].forEach(k=>{if(d[k]!==undefined)b.style[k]=d[k];});if(d.action){b.dataset.act=d.action;const labels={fire:"إطلاق",jump:"قفز",leanR:"ميل يمين",leanL:"ميل يسار",chest:"التقاط",weapon:"تبديل",grenade:"قنبلة",window:"الشباك",pause:"إيقاف",inspect:"فحص"};b.textContent=labels[d.action]||b.textContent;}});
 }
@@ -3932,7 +3951,7 @@ function mo7ToggleControlEdit() {
     document.querySelectorAll("#touch .tb").forEach(b=>{
       b.onpointerdown=e=>{e.preventDefault();e.stopPropagation();b.setPointerCapture(e.pointerId);const r=b.getBoundingClientRect();b.dataset.dragX=e.clientX-r.left;b.dataset.dragY=e.clientY-r.top;};
       b.onpointermove=e=>{if(!b.hasPointerCapture(e.pointerId))return;const x=e.clientX-(+b.dataset.dragX||0),y=e.clientY-(+b.dataset.dragY||0);b.style.left=Math.max(0,x)+"px";b.style.top=Math.max(0,y)+"px";b.style.right="auto";b.style.bottom="auto";};
-      const cycle=()=>{const actions=[["fire","إطلاق"],["jump","قفز"],["leanR","ميل يمين"],["leanL","ميل يسار"],["chest","التقاط"],["weapon","تبديل"],["grenade","قنبلة"],["window","الشباك"],["pause","إيقاف"],["inspect","فحص"]];let n=actions.findIndex(a=>a[0]===b.dataset.act);n=(n+1)%actions.length;b.dataset.act=actions[n][0];b.textContent=actions[n][1];};
+      const cycle=()=>{const actions=[["fire","إطلاق"],["jump","قفز"],["leanR","ميل يمين"],["leanL","ميل يسار"],["chest","التقاط"],["grenade","قنبلة"],["window","الشباك"],["pause","إيقاف"],["inspect","فحص"]];let n=actions.findIndex(a=>a[0]===b.dataset.act);n=(n+1)%actions.length;b.dataset.act=actions[n][0];b.textContent=actions[n][1];};
       b.ondblclick=cycle; b.oncontextmenu=e=>{e.preventDefault();cycle();};
     });
     const tag=$("mo7ControlEditor").firstElementChild;
