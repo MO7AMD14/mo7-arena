@@ -195,7 +195,7 @@ body.inroom #leaveBtn2{display:inline-block}
 .tag i{display:block;width:64px;height:7px;margin:2px auto 0;background:rgba(0,0,0,.6);border-radius:4px;overflow:hidden}
 .tag u{display:block;height:100%;background:#ef4444}
 .tag.mate{color:#7dd3fc}.tag.mate::before{content:"▼";display:block;color:#38bdf8;font-size:1.4rem;line-height:1}.tag.mate u{background:#38bdf8}
-body.inroom #timerBox{display:none}
+body.inroom #timerBox,body.battleroyale #timerBox{display:none!important}
 body.playing #timerBox{top:8px}
 body.inroom #radar{top:186px}body.inroom #fpsBox{top:348px}
 body.inroom.touch #radar{top:144px;width:86px;height:86px}
@@ -1035,6 +1035,7 @@ function attachMultiplayerHandlers() {
       if (rp) { rp.dead = true; addCorpse(rp.x,rp.y,rp.z,rp.yaw,rp.look||myLook(),P); }
       if (msg.killerId === myNetId && !brScene) { P.elims++; P.score += 100; hud(); }
       killFeed(msg.killerName, msg.victimName);
+      hud();
       return;
     } else if (msg.type === "br_eliminated") {
       if (brScene && state !== "dying" && state !== "over") {
@@ -2778,8 +2779,8 @@ function sendState() {
 setInterval(() => { if (state === "paused" && inRoom()) sendState(); }, 500);
 function hud() {
   $("scoreVal").textContent = P.score; $("elimVal").textContent = P.elims;
-  $("enemyVal").textContent = SETTINGS.entryMode === "bots" ? enemies.length : remotePlayers.size;
-  const showTimer = SETTINGS.entryMode === "bots" && !brScene;
+  $("enemyVal").textContent = brScene ? [...remotePlayers.values()].filter(p => !p.dead && !isMate(p)).length : SETTINGS.entryMode === "bots" ? enemies.length : remotePlayers.size;
+  const showTimer = SETTINGS.entryMode === "bots" && !brScene && !inRoom();
   $("timerBox").style.display = showTimer ? "block" : "none";
   const t = Math.max(0, timeLeft);
   $("timerVal").textContent = String(t/60|0).padStart(2,"0") + ":" + String(t%60|0).padStart(2,"0");
@@ -2936,7 +2937,7 @@ function update(dt) {
     }
     notify("وصلت إلى الأرض — اجمع الأسلحة من الصناديق");
   }
-  if (SETTINGS.entryMode === "bots" && !brScene) { timeLeft -= dt; if (timeLeft <= 0) { timeLeft = 0; hud(); return end(false); } }
+  if (SETTINGS.entryMode === "bots" && !brScene && !inRoom()) { timeLeft -= dt; if (timeLeft <= 0) { timeLeft = 0; hud(); return end(false); } }
   if ((navT -= dt) <= 0) { navT = .5; if (rules.path) flow(P.x, P.z); }
   if ((radarT -= dt) <= 0) { radarT = .08; drawRadar(); }
   for (const k of ["cool","reload","flash","slide"]) {
