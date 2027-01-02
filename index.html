@@ -504,6 +504,39 @@ body.touch #killMsg{top:30%}
 @media(max-height:520px){#socBar{top:58px;right:8px}#socBar button{padding:6px 9px;font-size:.72rem}#partySlots .plus{width:44px;height:44px;font-size:1.5rem}}
 body:not(.playing) #busJumpBtn{display:none!important}
 @media(max-height:520px){#lobbyOverlay .lobbyBottom{justify-content:flex-end;align-items:flex-end}#lobbyOverlay .fnPlayCard{width:185px;min-width:0;padding:5px 7px}#lobbyOverlay .fnPlayCard button{font-size:.75rem;padding:7px}}
+#pings{position:fixed;inset:0;z-index:11;pointer-events:none;overflow:hidden}
+.ping{position:absolute;transform:translate(-50%,-100%);display:none;background:rgba(8,14,26,.85);border:2px solid #38bdf8;border-radius:10px;padding:3px 8px;color:#fff;font-weight:900;font-size:.72rem;white-space:nowrap}
+.ping.enemy{border-color:#ef4444}.ping.supply{border-color:#facc15}
+#quickBar{display:none;position:fixed;right:14px;bottom:104px;z-index:13;gap:6px;direction:ltr;align-items:center}
+#quickMenu{display:none;gap:6px;direction:rtl}#quickMenu.show{display:flex}
+#quickBar button{font:800 .76rem Tahoma,Arial,sans-serif;color:#fff;background:rgba(8,14,26,.85);border:1px solid rgba(255,255,255,.4);border-radius:20px;padding:8px 11px;cursor:pointer}
+#reviveBtn{display:none;position:fixed;left:50%;top:60%;transform:translateX(-50%);z-index:13;font:900 1rem Tahoma,Arial,sans-serif;color:#fff;background:#b91c1c;border:2px solid #fff;border-radius:30px;padding:11px 22px;cursor:pointer}
+#downMsg{display:none;position:fixed;left:50%;top:38%;transform:translateX(-50%);z-index:13;pointer-events:none;color:#fff;background:rgba(127,29,29,.85);border-radius:12px;padding:8px 16px;font-weight:900;white-space:nowrap}
+body.touch #quickBar{bottom:auto;top:calc(100px + env(safe-area-inset-top,0px))}
+body.driving #touch .tb[data-act="fire"]{display:none}
+#loadScreen{display:none;position:fixed;inset:0;z-index:90;align-items:center;justify-content:center;direction:rtl;font-family:Tahoma,Arial,sans-serif;color:#fff;background:radial-gradient(circle at 20% 15%,#1d4e89 0,transparent 45%),radial-gradient(circle at 85% 85%,#8a4b12 0,transparent 45%),#070d18}
+#loadScreen.show{display:flex}
+.ld{width:min(92vw,640px);text-align:center;max-height:100vh;overflow:hidden}
+.ldLogo{font-weight:900;font-size:clamp(1.8rem,8vmin,3.4rem);color:#fde047;letter-spacing:.06em;direction:ltr;text-shadow:0 6px 30px rgba(250,204,21,.45)}.ldLogo span{color:#fff}
+.ld h2{margin:4px 0 12px;font-size:1rem;color:#93c5fd}
+.ldAds{display:flex;gap:12px}
+.ldAd{flex:1;border-radius:18px;padding:clamp(8px,3vmin,18px);background:linear-gradient(150deg,#3b2a08,#a16207);border:1px solid #fde04788;display:flex;flex-direction:column;align-items:center;gap:4px}
+.ldAd.b{background:linear-gradient(150deg,#0b2f4a,#0e7490);border-color:#67e8f988}
+.ldAd i{font-style:normal;font-size:clamp(2rem,12vmin,4.4rem);line-height:1.1}.ldAd small{opacity:.85;font-weight:800}
+.ldBar{height:8px;border-radius:8px;background:#ffffff22;margin:16px 0 10px;overflow:hidden;direction:ltr}#loadFill{height:100%;width:0;background:linear-gradient(90deg,#38bdf8,#fde047)}
+#loadTip{margin:0;font-weight:800;font-size:.9rem}
+#lobbyPromo{display:none;position:fixed;left:22px;bottom:22px;z-index:24;width:230px;border-radius:18px;padding:14px 16px;color:#fff;direction:rtl;font-family:Tahoma,Arial,sans-serif;background:linear-gradient(150deg,rgba(14,116,144,.92),rgba(30,27,75,.92));border:1px solid rgba(103,232,249,.5);box-shadow:0 16px 40px rgba(0,0,0,.4);pointer-events:none}
+#lobbyPromo small,#lobbyPromo b,#lobbyPromo span{display:block}#lobbyPromo b{font-size:1.15rem;color:#fde047;margin:3px 0}#lobbyPromo small{color:#a5f3fc;font-weight:800}#lobbyPromo span{font-size:.8rem}
+@media(max-width:899px),(max-height:519px){#lobbyPromo{display:none!important}}
+/* شكل اللوبي */
+#lobbyOverlay .fnTopBar{border-radius:22px;background:linear-gradient(180deg,rgba(15,30,55,.9),rgba(5,12,21,.82));border-color:rgba(103,232,249,.35);box-shadow:0 10px 34px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.08)}
+#lobbyOverlay .fnTab{border-radius:14px}
+#lobbyOverlay .fnPlayCard{border-radius:24px;border:1px solid rgba(103,232,249,.4);background:linear-gradient(165deg,rgba(20,40,72,.94),rgba(6,12,24,.94));box-shadow:0 22px 50px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.1)}
+#lobbyOverlay .fnPlayCard button{border-radius:16px;transition:transform .12s,filter .12s}
+#lobbyOverlay .fnPlayCard button:hover{transform:translateY(-2px);filter:brightness(1.12)}
+#lobbyOverlay .lobbyBottom .fnPlayCard button:first-of-type{font-size:1.4rem;letter-spacing:.14em;animation:playGlow 2.2s ease-in-out infinite}
+@keyframes playGlow{50%{box-shadow:0 0 28px rgba(253,224,71,.65)}}
+#socBar button{border-radius:16px;border-color:rgba(103,232,249,.4)}
 /* أزرار الهاتف: الحجم والمكان بيتحسبوا من حجم الشاشة */
 body.touch,#touch{--u:clamp(42px,14vmin,62px)}
 #touch .tb{width:var(--u);height:var(--u);padding:0}
@@ -567,7 +600,7 @@ body.touch #hotbar .hslot .hname,body.touch #hotbar .hslot .hammo{font-size:.62r
   <canvas id="radar" width="166" height="166"></canvas><div id="fpsBox"></div>
   <div id="crosshair"><span class="t"></span><span class="b"></span><span class="l"></span><span class="r"></span></div>
   <div id="hitMarker"></div>
-  <div id="carHud"><div>السرعة: <b id="carSpd">0</b> كم/س</div><div>النيترو: <b id="carNit">100</b>%</div><div>النقاط: <b id="carPts">0</b></div></div>
+  <div id="carHud"><div>السرعة: <b id="carSpd">0</b> كم/س</div><div></div><div>النقاط: <b id="carPts">0</b></div></div>
   <div id="carHelp"></div>
   <div id="killMsg"></div>
   <div id="interactHint">اضغط [F] لالتقاط الغنيمة</div>
@@ -782,6 +815,11 @@ body.touch #hotbar .hslot .hname,body.touch #hotbar .hslot .hammo{font-size:.62r
   </div>
 </div>
 
+<div id="loadScreen"><div class="ld"><div class="ldLogo">MO7 <span>ARENA</span></div><h2 id="loadTitle"></h2><div class="ldAds"><div class="ldAd" id="loadAd1"></div><div class="ldAd b" id="loadAd2"></div></div><div class="ldBar"><div id="loadFill"></div></div><p id="loadTip"></p></div></div>
+<div id="pings"></div>
+<div id="quickBar"><div id="quickMenu"><button type="button" id="pingCome">📍 تعالى هنا</button><button type="button" id="pingEnemy">⚠️ في عدو</button></div><button type="button" id="quickBtn">💬</button></div>
+<button type="button" id="reviveBtn">❤️ أنعش صاحبك</button>
+<div id="downMsg"></div>
 <div id="touch">
   <div id="stickBase"><div id="stickKnob"></div></div>
   <button class="tb" data-act="fire">إطلاق</button>
@@ -802,6 +840,7 @@ body.touch #hotbar .hslot .hname,body.touch #hotbar .hslot .hammo{font-size:.62r
 <div id="socPanel" class="overlay hidden"><div class="panel"><div class="shead"><h2 id="socTitle"></h2><button type="button" id="socClose" class="sbtn">✕</button></div><div id="socBody"></div></div></div>
 <div id="accGate" class="overlay hidden"><div class="panel" id="accBox"></div></div>
 <div id="socToast"></div>
+<div id="lobbyPromo"></div>
 <div id="nameModal" class="overlay hidden"><div class="panel">
   <h2 style="margin-bottom:14px">اختار اسمك</h2>
   <input class="input" id="nameModalInput" maxlength="16" placeholder="اكتب اسمك هنا" style="text-align:center;margin-bottom:12px">
@@ -843,7 +882,8 @@ const SETTINGS = Object.assign({
   bright:1.15, chColor:"#ffffff", chSize:1, hands:true, showFps:false, touchSens:1, touchMode:"auto", invert:false,
   entryMode:"random", playMode:"rooms", roomCode:"", xp:0, level:1, killStreak:0, bestStreak:0, parachute:"classic"
 }, (() => { try { return JSON.parse(localStorage.getItem("mo7_settings_v10") || "{}"); } catch (e) { return {}; } })());
-const save = () => { try { localStorage.setItem("mo7_settings_v10", JSON.stringify(SETTINGS)); } catch (e) {} };
+let cloudHook = null, noSave = false, brResult = null;
+const save = () => { if (noSave) return; if (cloudHook) cloudHook(); try { localStorage.setItem("mo7_settings_v10", JSON.stringify(SETTINGS)); } catch (e) {} };
 SETTINGS.playMode = SETTINGS.playMode === "battleRoyale" ? "battleRoyale" : "rooms";
 SETTINGS.equipped = Object.assign({ ar:null, sg:null, heal:null, shield:null, grenade:null }, SETTINGS.equipped || {});
 SETTINGS.grenadeOwned = !!SETTINGS.grenadeOwned;
@@ -932,6 +972,8 @@ function attachMultiplayerHandlers() {
     let msg;
     try { msg = JSON.parse(ev.data); } catch { return; }
     if (pendingVerify && pendingVerify.onMessage) pendingVerify.onMessage(msg);
+    if (TEAM_MSGS.includes(msg.type)) return onTeamMsg(msg);
+    if (msg.type === "car_state") return onCarState(msg);
     if (msg.type === "br_zone") { if (brScene) brZone = msg; return; }
     if (msg.type === "br_zone_hit") {
       if (brScene && state === "playing") {
@@ -957,6 +999,8 @@ function attachMultiplayerHandlers() {
       // Battle Royale sends its own player roster (it does not use room "joined").
       myNetId = msg.playerId || myNetId;
       brMode = msg.mode || "solo"; myTeam = Number.isFinite(msg.team) ? msg.team : null; $("killFeed").textContent = "";
+      P.down = false; P.paid = 0; brResult = null; pings = []; Social.reviving = null;
+      setTimeout(() => { carsReset(); showLoading("باتل رويال", 4500); }, 0);
       worldSeedOverride = Number(msg.worldSeed) || null;
       remotePlayers.clear();
       (msg.players || []).forEach(p => {
@@ -982,11 +1026,9 @@ function attachMultiplayerHandlers() {
       if (deathTimer) { clearTimeout(deathTimer); deathTimer = null; }
       state = "over";
       brScene = null;
+      P.down = false;
+      brResult = { place:msg.place, teams:msg.teams, kills:msg.kills };
       finishOver(!msg.won);
-      $("overTitle").textContent = msg.won ? "🏆 VICTORY ROYALE!" : "انتهت مباراة باتل رويال";
-      $("overStats").innerHTML = (msg.won ? "أنت آخر لاعب صامد!<br>" : "") + "الإقصاءات: <b>" + (msg.kills||0) + "</b><br>XP: <b>" + (msg.xp||0) + "</b><br>السلسلة: <b>" + (msg.streak||0) + "</b>";
-      $("againBtn").textContent = "بحث عن مباراة جديدة";
-      $("pickNextBtn").style.display = "none";
       return;
     } else if (msg.type === "br_loot_sync") {
       // Server-owned loot is authoritative in Battle Royale.
@@ -1046,13 +1088,14 @@ function attachMultiplayerHandlers() {
       return;
     } else if (msg.type === "br_player_eliminated") {
       const rp = remotePlayers.get(msg.victimId);
-      if (rp) { rp.dead = true; addCorpse(rp.x,rp.y,rp.z,rp.yaw,rp.look||myLook(),P); }
+      if (rp) { rp.down = false; rp.dead = true; addCorpse(rp.x,rp.y,rp.z,rp.yaw,rp.look||myLook(),P); }
       if (msg.killerId === myNetId && !brScene) { P.elims++; P.score += 100; hud(); }
       killFeed(msg.killerName, msg.victimName);
       hud();
       return;
     } else if (msg.type === "br_eliminated") {
       if (brScene && state !== "dying" && state !== "over") {
+        brResult = { place:msg.place, teams:msg.teams, kills:msg.kills }; P.down = false;
         brScene.phase = "ended";
         const killer = remotePlayers.get(msg.killerId);
         const killerWeapon = findItem(msg.weapon || "") || findItem(msg.weaponName || "");
@@ -2111,7 +2154,7 @@ function flowDir(x, z) {
 const CAR_CFG = { acc:20, reverseMax:9, maxSpeed:26, turnRate:2.3, driftTurn:1.45, gripNormal:7.2, gripDrift:0.65, drag:0.35, nitroBoost:1.7, nitroDrain:28, nitroRegen:9 };
 let cars = [], drive = null, ride = null, nearCar = null, carSmokes = [], carOutMsg = null, carSyncClock = 0;
 const carMine = new Set();
-function carMeshOf(color, open) {
+function carMeshOf(color, open, broken = 0) {
   return make(b => {
     const glass = [.16,.3,.4], dark = [.09,.1,.11], trimC = color.map(v => v*.72);
     const wheel = (x, y, z, side, rad) => {
@@ -2126,7 +2169,13 @@ function carMeshOf(color, open) {
     g([-1.05,1.11,-1.25], [1.05,1.11,-1.25], [.92,1.86,-.65], [-.92,1.86,-.65], [0,.6,-.8]);
     g([1.05,1.11,1.5], [-1.05,1.11,1.5], [-.92,1.86,1.05], [.92,1.86,1.05], [0,.5,.85]);
     for (const i of [-1,1]) {
-      g([i*1.05,1.11,-1.25], [i*1.05,1.11,1.5], [i*.92,1.86,1.05], [i*.92,1.86,-.65], [i,.2,0]);
+      // نصين لكل جنب: قدام وورا، والمكسور بيفضل منه حتت في الحرف
+      for (const half of [0, 1]) {
+        const a = half ? [.15, .2] : [-1.25, -.65], z = half ? [1.5, 1.05] : [.15, .2];
+        const cracked = broken & (i > 0 && !half ? 1 : i < 0 && half ? 2 : 0);
+        if (!cracked) g([i*1.05,1.11,a[0]], [i*1.05,1.11,z[0]], [i*.92,1.86,z[1]], [i*.92,1.86,a[1]], [i,.2,0]);
+        else for (const k of [.1, .45, .8]) { const m = a[0] + (z[0]-a[0])*k; quad(b, [i*1.05,1.11,m-.14], [i*1.05,1.11,m+.14], [i*1.02,1.3,m+.04], [i*1.02,1.3,m+.02], [i,.2,0], [.55,.78,.9]); }
+      }
       box(b, i*1.0,1.48,.15, .09,.74,.14, color);
       box(b, i*1.23,1.25,-1.05, .22,.18,.3, color);
       box(b, i*.8,.88,-2.62, .5,.22,.06, [1,.95,.65]);
@@ -2218,7 +2267,7 @@ function stepCarPhysics(c, dt) {
   const left     = keys.KeyA || keys.ArrowLeft || stick.x < -.25;
   const right    = keys.KeyD || keys.ArrowRight || stick.x > .25;
   const drifting = keys.ShiftLeft || keys.ShiftRight;
-  const nitroOn  = keys.KeyE && c.nitro > 0 && throttle;
+  const nitroOn  = false;
 
   if (nitroOn) c.nitro = Math.max(0, c.nitro - CAR_CFG.nitroDrain * dt);
   else c.nitro = Math.min(100, c.nitro + CAR_CFG.nitroRegen * dt);
@@ -2272,6 +2321,7 @@ const SEATS = [null, { f:.15, s:1 }, { f:-1.0, s:-1 }];
 const carCapacity = () => brScene ? ({ duo:2, trio:3 })[brMode] || 1 : 1;
 const ridersOf = c => [...remotePlayers.values()].filter(p => !p.dead && p.ride && p.ride.i === c.id);
 function carSeatFor(c) {
+  if (c.dead) return -1;
   const riders = ridersOf(c), driver = c.driver && remotePlayers.get(c.driver);
   if ((driver && !isMate(driver)) || riders.some(p => !isMate(p))) return -1;
   if (!c.driver && !riders.length) return 0;
@@ -2345,6 +2395,7 @@ function carTick(dt) {
     const q = carSmokes[i]; q.age += dt; q.x += q.vx*dt; q.y += q.vy*dt; q.z += q.vz*dt; q.vx *= 1-dt*.8; q.vz *= 1-dt*.8;
     if (q.age >= q.life) carSmokes.splice(i, 1);
   }
+  carFx(dt);
   if (drive && state !== "playing" && state !== "paused") exitCar();
   if (ride && state !== "playing" && state !== "paused") ride = null;
   for (const c of cars) c.riders = (ride && ride.car === c ? 1 : 0) + ridersOf(c).length;
@@ -2364,7 +2415,7 @@ function carTick(dt) {
   }
   const hud = $("carHud"), help = $("carHelp");
   const show = drive && state === "playing";
-  for (const [act, car, foot] of [["fire","نيترو","إطلاق"],["jump","تفحيط","قفز"],["chest","نزول","التقاط"]]) {
+  for (const [act, car, foot] of [["jump","تفحيط","قفز"],["chest","نزول","التقاط"]]) {
     const b = document.querySelector('#touch .tb[data-act="' + act + '"]');
     const t = drive || (ride && act === "chest") ? car : foot;
     if (b && b.textContent !== t) b.textContent = t;
@@ -2374,9 +2425,8 @@ function carTick(dt) {
   document.body.classList.toggle("riding", !!ride && state === "playing");
   if (show) {
     $("carSpd").textContent = Math.round(Math.hypot(drive.car.vx, drive.car.vz)*3.6);
-    $("carNit").textContent = Math.round(drive.car.nitro);
     $("carPts").textContent = drive.score;
-    help.innerHTML = [["KeyW","بنزين"],["KeyS","فرامل"],["KeyA","يسار"],["KeyD","يمين"],["ShiftLeft","تفحيط"],["KeyE","نيترو"],["KeyR","إعادة"],["KeyF","نزول"]].map(([k, t]) => "<b>" + keyName(k).replace("ShiftLeft","Shift") + "</b> " + t).join(" • ");
+    help.innerHTML = [["KeyW","بنزين"],["KeyS","فرامل"],["KeyA","يسار"],["KeyD","يمين"],["ShiftLeft","تفحيط"],["KeyF","نزول"]].map(([k, t]) => "<b>" + keyName(k).replace("ShiftLeft","Shift") + "</b> " + t).join(" • ");
   }
 }
 // مزامنة العربيات بين اللاعبين (بتتبعت جوه رسالة state)
@@ -2409,7 +2459,8 @@ function carReceive(msg) {
 function drawCars(cam) {
   for (const c of cars) {
     if (Math.hypot(c.x-cam[0], c.z-cam[2]) > air.end+20) continue;
-    draw(ride && ride.car === c ? c.inner : c.mesh, M4.trs(M, c.x, c.y, c.z, 0, c.yaw+Math.PI, c.lat*.015));
+    draw(ride && ride.car === c ? c.inner : carLook(c), M4.trs(M, c.x, c.y, c.z, 0, c.yaw+Math.PI, c.lat*.015));
+    drawDoors(c);
     if (c.flame) { const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw); draw(cube, M4.trs(M, c.x-fx*3.2, c.y+.65, c.z-fz*3.2, 0, c.yaw, 0, .32, .32, 1.1), [.38,.65,1], true); }
   }
 }
@@ -2489,6 +2540,7 @@ function drawBigMap() {
   g.fillStyle = "#b9856a"; for (const [x,z] of houseRects) g.fillRect(x-8.5, z-8, 17, 16);
   if (brZone) { g.strokeStyle = "#38bdf8"; g.lineWidth = 4/k; g.beginPath(); g.arc(brZone.x, brZone.z, brZone.r, 0, 7); g.stroke(); }
   if (mo7Waypoint) { g.fillStyle = "#f43f5e"; g.beginPath(); g.arc(mo7Waypoint.x, mo7Waypoint.z, 9/k, 0, 7); g.fill(); }
+  for (const m of pings) if (m.until > Date.now()) { g.fillStyle = m.kind === "enemy" ? "#ef4444" : m.kind === "supply" ? "#facc15" : "#38bdf8"; g.fillRect(m.x-6/k, m.z-6/k, 12/k, 12/k); }
   g.translate(P.x, P.z); g.rotate(-P.yaw); g.scale(1/k, 1/k);
   g.fillStyle = "#fff"; g.beginPath(); g.moveTo(0, -13); g.lineTo(9, 10); g.lineTo(-9, 10); g.fill(); g.restore();
 }
@@ -2563,7 +2615,7 @@ function reset() {
   buildWorld(room ? room.map : SETTINGS.map); rules = DIFF[SETTINGS.diff] || DIFF.medium;
   const L = baseSlots();
   corpses = []; navT = 0; netSyncT = 0; setWeather(SETTINGS.weather, true);
-  Object.assign(P, { x:0, z:14, y:height(0,14), yaw:0, pitch:0, vy:0, ground:true, hp:MAX_HP, shield:50, score:0, elims:0, slot:0, grenades:SETTINGS.grenadeOwned ? 3 : 0,
+  Object.assign(P, { x:0, z:14, y:height(0,14), yaw:0, pitch:0, vy:0, ground:true, hp:MAX_HP, shield:50, score:0, elims:0, down:false, paid:0, slot:0, grenades:SETTINGS.grenadeOwned ? 3 : 0,
     slots:L,
     ammo:L.map(it => it ? (it.mag || it.count || 0) : 0),
     reserve:L.map(it => it ? (it.reserve || 0) : 0),
@@ -2576,7 +2628,7 @@ function reset() {
   }
   flow(P.x, P.z); zoom(false); notifT = 0; $("notif").style.opacity = 0; hud();
 }
-const eyeH = () => P.slide > 0 ? 1.05 : 1.85;
+const eyeH = () => P.down ? .75 : P.slide > 0 ? 1.05 : 1.85;
 function leanOff() {
   const want = -P.lean*.7; if (Math.abs(want) < .01) return [0, 0];
   const sg = Math.sign(want), d = [Math.cos(P.yaw)*sg, 0, -Math.sin(P.yaw)*sg];
@@ -2589,6 +2641,7 @@ function switchSlot(i) {
   if (i === P.slot || i < 0 || i > 4) return;
   P.swapPrev = P.slots[P.slot];
   P.slot = i; P.reload = 0; P.swapAnim = 1;
+  SETTINGS.lastSlot = i; save();
   zoom(false); Sound.swap(); hud();
 }
 
@@ -2617,6 +2670,9 @@ function brEquipLoot(it) {
   hud();
 }
 function interactF() {
+  if (P.down) return;
+  const hurt = downedMate();
+  if (hurt) { netSend({ type:"br_revive", targetId:hurt.id }); return; }
   if (drive) { exitCar(); return; }
   if (ride) { exitRide(); return; }
   if (!nearDrop && !nearChest && nearCar) { enterCar(nearCar); return; }
@@ -2663,6 +2719,7 @@ function reload() {
   P.reload = it.reload; Sound.reload(); notify("جاري التعبئة...");
 }
 function useAction() {
+  if (P.down) return;
   if (drive || (ride && !ride.lean)) return;
   if (P.slot === 4) { if (!SETTINGS.grenadeOwned) return notify("اشترِ قنبلة MO7 من متجر العتاد أولاً"); throwGrenade(); return; }
   const it = P.slots[P.slot];
@@ -2701,6 +2758,7 @@ function explodeGrenade(g) {
 }
 function damageFoe(e, dmg) { if (e.hp <= 0) return; e.alerted = true; e.hp -= dmg; e.flash = .12; if (e.hp <= 0) return killFoe(e); }
 function fireWeapon() {
+  if (P.down) return;
   if (drive || (ride && !ride.lean)) return;
   const i = P.slot, w = P.slots[i];
   if (!w || w.kind || P.cool > 0 || P.reload > 0 || P.swapAnim > .4) return;
@@ -2774,6 +2832,7 @@ function fireWeapon() {
         wsClient.send(JSON.stringify({ type:"mp_hit", targetId:remoteHit.id, dmg:dAmt * (head ? 1.65 : 1), weapon:(P.slots[P.slot]&&P.slots[P.slot].id)||"unknown", shotDir:trDir, shotOrigin:{x:muzzle[0],y:muzzle[1],z:muzzle[2]}, headshot:head }));
       }
     } else if (wallHit.n) {
+      if (carShot(end, w.shotgun ? w.dmg/3 : w.dmg)) { hit = true; burst(end[0], end[1], end[2], [1,.85,.4], 6, 4, .25, .05); continue; }
       const n = wallHit.n;
       holes.push({ x:end[0]+n[0]*.012, y:end[1]+n[1]*.012, z:end[2]+n[2]*.012, sx:n[0]?.015:.09, sy:n[1]?.015:.09, sz:n[2]?.015:.09 });
       if (holes.length > 70) holes.shift();
@@ -2824,6 +2883,7 @@ function hud() {
 function finishOver(dead) {
   document.body.classList.remove("playing", "battleroyale");
   $("deathOverlay").classList.remove("show");
+  if (brResult) return brSummary();
   const old = SETTINGS.best[SETTINGS.diff] || 0, record = P.score > old;
   if (record) SETTINGS.best[SETTINGS.diff] = P.score;
   SETTINGS.coins += dead ? 20 : 100; save(); updateCoinsUI();
@@ -2996,7 +3056,7 @@ function update(dt) {
   let f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
   let s = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
   f = clamp(f-stick.y, -1, 1); s = clamp(s+stick.x, -1, 1);
-  const run = keys.ShiftLeft || keys.ShiftRight || stick.y < -.92, spd = run ? 11.2 : 7.5;
+  const run = keys.ShiftLeft || keys.ShiftRight || stick.y < -.92, spd = P.down ? 2 : run ? 11.2 : 7.5;
   const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw), l = Math.max(1, Math.hypot(f, s));
   if (drive) driveUpdate(dt);
   else if (ride) rideUpdate();
@@ -3095,6 +3155,7 @@ function drawChest(c) {
   gl.depthMask(true);
 }
 function drawTags(eye) {
+  drawPings(eye);
   const host = $("tags"); let i = 0;
   if (eye && (inRoom() || brScene)) for (const rp of remotePlayers.values()) {
     const mate = isMate(rp);
@@ -3105,7 +3166,7 @@ function drawTags(eye) {
     const c = at(proj, at(view, [...p, 1])); if (c[3] <= 0) continue;
     let el = host.children[i];
     if (!el) { el = document.createElement("div"); el.className = "tag"; el.append(document.createElement("span"), document.createElement("i")); el.lastChild.append(document.createElement("u")); host.append(el); }
-    el.classList.toggle("mate", mate); el.firstChild.textContent = rp.name; el.lastChild.firstChild.style.width = clamp((rp.hp + (rp.shield || 0)) / (MAX_HP + 100) * 100, 0, 100) + "%";
+    el.classList.toggle("mate", mate); el.firstChild.textContent = (rp.down ? "🆘 " : "") + rp.name; el.lastChild.firstChild.style.width = clamp((rp.hp + (rp.shield || 0)) / (MAX_HP + 100) * 100, 0, 100) + "%";
     el.style.transform = "translate(" + (c[0]/c[3]+1)/2*innerWidth + "px," + (1-c[1]/c[3])/2*innerHeight + "px) translate(-50%,-100%)";
     el.style.display = "block"; i++;
   }
@@ -3247,7 +3308,7 @@ function render() {
     const ry = rp.isBot && brScene ? height(rp.x, rp.z) : rp.y;
     draw(shadow, M4.trs(M, rp.x, ry+.03, rp.z), undefined, true, .42);
     const lk = rp.look || myLook();
-    drawHuman(rp.x, ry, rp.z, rp.yaw, rp.flash > 0 ? { ...lk, shirt:[1.6,1.4,.7], skin:[1.5,1.2,.9] } : lk, rp.walk || 0, 0, 0, rp.lean || 0);
+    drawHuman(rp.x, ry, rp.z, rp.yaw, rp.flash > 0 ? { ...lk, shirt:[1.6,1.4,.7], skin:[1.5,1.2,.9] } : lk, rp.walk || 0, rp.down ? 1.2 : 0, 0, rp.lean || 0);
     if (brScene && rp.parachuting && !rp.dead) {
       const pcx = rp.x - Math.sin(rp.yaw || 0) * 1.0;
       const pcz = rp.z - Math.cos(rp.yaw || 0) * 1.0;
@@ -3345,12 +3406,14 @@ addEventListener("keydown", e => {
   e.preventDefault(); pressAction(canon(e.code), e.repeat);
 });
 function pressAction(code, repeat) {
+  if (isLoading()) return;
   if (code === "KeyM") { if (!repeat) toggleMap(); return; }
+  if (code === "Digit6" || code === "Digit7") { if (!repeat) sendPing(code === "Digit6" ? "come" : "enemy"); return; }
   if (mapOpen()) return;
   keys[code] = true;
   if (code === "Mouse0") { if (!drive) primaryDown(); return; }
   if (code === "Mouse2") { if (!drive) zoom(true); return; }
-  if (drive) { if (!repeat) { if (code === "KeyR") resetCar(); if (code === "KeyF") exitCar(); } return; }
+  if (drive) { if (!repeat) { if (code === "KeyF") exitCar(); } return; }
   const n = /^(Digit|Numpad)([1-5])$/.exec(code); if (n) switchSlot(n[2]-1);
   if (ride) { if (!repeat && code === "KeyX") toggleLean(); if (!repeat && code === "KeyF") exitRide(); if (code === "KeyR") reload(); return; }
   if (code === "KeyQ" || code === "KeyE") Sound.lean();
@@ -3358,7 +3421,7 @@ function pressAction(code, repeat) {
   if (code === "KeyF") interactF();
   if (code === "Space" && brScene && brScene.phase === "bus") {
     brJump();
-  } else if (code === "Space" && P.ground) {
+  } else if (code === "Space" && P.ground && !P.down) {
     P.vy = 9.2; P.ground = false; P.slide = 0; Sound.jump();
   }
 }
@@ -3414,7 +3477,7 @@ pad.addEventListener("pointerdown", e => {
   if (role === "stick") moveStick(e);
   if (act === "fire") { firing = true; useAction(); }
   if (act === "jump" && brScene && brScene.phase === "bus") brJump();
-  else if (act === "jump" && P.ground) { P.vy = 9.2; P.ground = false; Sound.jump(); }
+  else if (act === "jump" && P.ground && !P.down) { P.vy = 9.2; P.ground = false; Sound.jump(); }
   if (act === "leanL") { keys.KeyQ = true; Sound.lean(); }
   if (act === "leanR") { keys.KeyE = true; Sound.lean(); }
   if (act === "chest") interactF();
@@ -3563,6 +3626,10 @@ function enterMatch() {
   $("lobbyOverlay").classList.remove("show");
   reset(); state = "playing"; document.body.classList.add("playing"); ["pauseOverlay","overOverlay"].forEach(i => $(i).classList.add("hidden"));
   $("hud").style.display = "block"; clearTouch(); showTouch(); applyLook();
+  brResult = null;
+  carsReset();
+  if (inRoom() && !brScene) { showLoading("دخول الغرفة", 3000); netSend({ type:"car_sync" }); }
+  if (!brScene && SETTINGS.lastSlot > 0 && P.slots[SETTINGS.lastSlot]) { P.slot = SETTINGS.lastSlot; hud(); }
   if (document.activeElement) document.activeElement.blur(); lock();
 }
 
@@ -3933,6 +4000,7 @@ function mo7UpdateExtra(dt) {
   } else {mo7Reload.style.display="none";mo7ReloadLabel.style.display="none";}
 }
 function mo7SaveTouchLayout() {
+  setTimeout(() => { if (cloudHook) cloudHook(); }, 0);
   const data=[];
   document.querySelectorAll("#touch .tb").forEach((b,i)=>data.push({left:b.style.left||"",right:b.style.right||"",top:b.style.top||"",bottom:b.style.bottom||"",action:b.dataset.act||""}));
   try{localStorage.setItem("mo7_touch_layout_v4",JSON.stringify(data));}catch(_){}
@@ -4155,6 +4223,7 @@ function signedIn(u, name) {
     first = false; paintSocial();
   });
   connectSocial(); paintSocial();
+  cloudLoad(u.uid);
   if (state === "splash") openLobby3D();
 }
 function listen(path, cb) {
@@ -4237,7 +4306,8 @@ function playAsGuest() {
 async function logout() {
   if (!confirm("تسجيل الخروج من الحساب؟")) return;
   socialSend({ type:"acc_logout" });
-  SETTINGS.playerName = "لاعب MO7"; SETTINGS.nameSet = false; save();
+  await cloudPush();
+  forgetLocal();
   Social.busy = true;
   await Social.auth.signOut();
   location.reload();
@@ -4478,6 +4548,293 @@ function initSocial() {
   else showGate("welcome");
   loadFirebase().catch(() => {});
 }
+
+// ================= حفظ التقدم في الحساب =================
+const CLOUD_SKIP = ["playerName","nameSet","roomCode","gfx","touchMode","showFps"];
+const cloudData = () => JSON.stringify(Object.fromEntries(Object.entries(SETTINGS).filter(([k]) => !CLOUD_SKIP.includes(k))));
+const touchData = () => { try { return localStorage.getItem("mo7_touch_layout_v4") || ""; } catch (e) { return ""; } };
+let cloudTimer = 0, cloudSent = "";
+async function cloudPush() {
+  clearTimeout(cloudTimer);
+  if (!Social.user || !Social.cloud || noSave) return;
+  const data = cloudData(), touch = touchData();
+  if (data + touch === cloudSent) return;
+  try {
+    await Social.db.ref().update({ ["saves/" + Social.user.uid]:{ data, touch, ts:Date.now() } });
+    cloudSent = data + touch;
+  } catch (e) { toast("تقدمك مش بيتحفظ في الحساب، حدّث قواعد Firebase"); }
+}
+async function cloudLoad(uid) {
+  let saved;
+  try { saved = await dbRead("saves/" + uid); }
+  catch (e) { return toast("تعذر قراءة تقدمك المحفوظ، حدّث قواعد Firebase"); }
+  let owner = null, synced = null;
+  try { owner = localStorage.getItem("mo7_owner"); synced = sessionStorage.getItem("mo7_synced"); localStorage.setItem("mo7_owner", uid); } catch (e) {}
+  const restart = () => { try { sessionStorage.setItem("mo7_synced", uid); } catch (e) {} noSave = true; location.reload(); };
+  if (saved && saved.data) {
+    const cloud = JSON.parse(saved.data);
+    const differs = Object.keys(cloud).some(k => JSON.stringify(cloud[k]) !== JSON.stringify(SETTINGS[k]));
+    Object.assign(SETTINGS, cloud);
+    try { if (saved.touch) localStorage.setItem("mo7_touch_layout_v4", saved.touch); } catch (e) {}
+    save();
+    // أول مرة على الجهاز ده: نعيد تحميل الصفحة عشان كل القوائم تقرأ التقدم
+    if (differs && synced !== uid && state !== "playing") return restart();
+  } else if (owner && owner !== uid) {
+    try { localStorage.removeItem("mo7_settings_v10"); } catch (e) {}
+    return restart();
+  }
+  Social.cloud = true;
+  updateCoinsUI(); renderRoomBar();
+  cloudHook = () => { clearTimeout(cloudTimer); cloudTimer = setTimeout(cloudPush, 1500); };
+  cloudPush();
+}
+addEventListener("pagehide", () => { cloudPush(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) cloudPush(); });
+function forgetLocal() {
+  noSave = true;
+  try { ["mo7_settings_v10","mo7_owner","mo7_touch_layout_v4"].forEach(k => localStorage.removeItem(k)); sessionStorage.removeItem("mo7_synced"); } catch (e) {}
+}
+
+// ================= الإنعاش، الشات السريع، صندوق الإمداد =================
+const PING = { come:"📍 تعالى هنا", enemy:"⚠️ في عدو", supply:"📦 صندوق الإمداد" };
+let pings = [];
+const downedMate = () => brScene && !P.down ? [...remotePlayers.values()].find(r => r.down && !r.dead && isMate(r) && Math.hypot(r.x-P.x, r.z-P.z) < 3.5) : null;
+function sendPing(kind) {
+  if (state !== "playing" || !(inRoom() || brScene)) return;
+  let x = P.x, y = P.y, z = P.z;
+  if (kind === "enemy") {
+    const eye = [P.x, P.y + eyeH(), P.z], d = [-Math.sin(P.yaw)*Math.cos(P.pitch), Math.sin(P.pitch), -Math.cos(P.yaw)*Math.cos(P.pitch)];
+    const t = Math.min(120, cast(eye, d, 120).t);
+    x = eye[0]+d[0]*t; y = eye[1]+d[1]*t - 1.5; z = eye[2]+d[2]*t;
+  }
+  netSend({ type:"quick_ping", kind, x, y, z });
+  $("quickMenu").classList.remove("show");
+}
+function addPing(kind, x, y, z, name, from, secs) {
+  pings = pings.filter(p => p.kind !== kind || p.from !== from);
+  pings.push({ kind, x, y, z, name, from, until:Date.now() + secs*1000 });
+}
+function drawPings(eye) {
+  const host = $("pings"); let i = 0;
+  pings = pings.filter(p => p.until > Date.now());
+  if (eye && (inRoom() || brScene)) for (const m of pings) {
+    const at = (a, q) => [0,1,2,3].map(r => a[r]*q[0] + a[4+r]*q[1] + a[8+r]*q[2] + a[12+r]*q[3]);
+    const c = at(proj, at(view, [m.x, m.y+2, m.z, 1]));
+    let el2 = host.children[i];
+    if (!el2) { el2 = document.createElement("div"); host.append(el2); }
+    // العلامة بتفضل على حرف الشاشة لو المكان ورا اللاعب أو برة الرؤية
+    let sx = c[0]/Math.abs(c[3] || 1), sy = c[1]/Math.abs(c[3] || 1);
+    if (c[3] <= 0) { sx = sx < 0 ? -1 : 1; sy = -.5; }
+    el2.className = "ping " + m.kind;
+    el2.textContent = PING[m.kind] + (m.name ? " • " + m.name : "") + " " + Math.round(Math.hypot(m.x-P.x, m.z-P.z)) + "م";
+    el2.style.left = clamp((sx+1)/2*innerWidth, 70, innerWidth-70) + "px";
+    el2.style.top = clamp((1-sy)/2*innerHeight, 100, innerHeight*.7) + "px";
+    el2.style.display = "block"; i++;
+  }
+  for (; i < host.children.length; i++) host.children[i].style.display = "none";
+}
+function onTeamMsg(m) {
+  const me = m.id === myNetId, rp = remotePlayers.get(m.id);
+  if (m.type === "quick_ping") { addPing(m.kind, m.x, m.y, m.z, m.from === myNetId ? "" : m.name, m.from, 8); Sound.ui(); }
+  else if (m.type === "br_supply") { addPing("supply", m.x, height(m.x, m.z), m.z, "", "server", 60); notify("📦 صندوق إمداد نزل من السما! شوف الخريطة"); Sound.chest(); }
+  else if (!brScene) return;
+  else if (m.type === "br_downed") {
+    if (me) {
+      if (drive) exitCar(); else if (ride) exitRide();
+      P.down = true; P.hp = m.hp; P.shield = 0; firing = false; zoom(false); hud(); notify("وقعت! استنى صاحبك ينعشك");
+    } else if (rp) { rp.down = true; if (isMate(rp)) notify("🆘 " + rp.name + " وقع، روح أنعشه"); }
+  } else if (m.type === "br_bleed") { if (P.down) { P.hp = m.hp; hud(); } }
+  else if (m.type === "br_reviving") { Social.reviving = { until:Date.now() + m.ms, mine:m.by === myNetId }; }
+  else if (m.type === "br_revive_cancel") { Social.reviving = null; notify("الإنعاش اتلغى"); }
+  else if (m.type === "br_revived") {
+    Social.reviving = null;
+    if (me) { P.down = false; P.hp = m.hp; hud(); notify("❤️ " + m.by + " أنعشك"); }
+    else if (rp) rp.down = false;
+  }
+}
+const TEAM_MSGS = ["quick_ping","br_supply","br_downed","br_bleed","br_reviving","br_revive_cancel","br_revived"];
+function paintTeamUI() {
+  const on = state === "playing" && !mapOpen() && (inRoom() || !!brScene);
+  $("quickBar").style.display = on && (inRoom() || brMode !== "solo") ? "flex" : "none";
+  $("reviveBtn").style.display = on && downedMate() && !Social.reviving ? "block" : "none";
+  const r = Social.reviving && Social.reviving.until > Date.now() ? Social.reviving : null;
+  const text = !on || !brScene ? "" : r ? (r.mine ? "بتنعش صاحبك… " : "صاحبك بينعشك… ") + Math.ceil((r.until - Date.now())/1000) : P.down ? "🆘 انت واقع • " + Math.ceil(P.hp/2) + " ث" : "";
+  $("downMsg").textContent = text; $("downMsg").style.display = text ? "block" : "none";
+}
+function initTeamUI() {
+  $("quickBtn").onclick = () => $("quickMenu").classList.toggle("show");
+  $("pingCome").onclick = () => sendPing("come");
+  $("pingEnemy").onclick = () => sendPing("enemy");
+  $("reviveBtn").onclick = () => interactF();
+  setInterval(paintTeamUI, 150);
+}
+initTeamUI();
+
+// ================= نهاية الماتش =================
+// الفلوس بتتحسب مرة واحدة للماتش حتى لو الشاشة اتعرضت مرتين
+function brSummary(record) {
+  const r = brResult, won = r.place === 1, total = (won ? 100 : 20) + (r.kills || 0)*35;
+  const add = Math.max(0, total - (P.paid || 0));
+  P.paid = (P.paid || 0) + add; SETTINGS.coins += add; save(); updateCoinsUI();
+  $("overTitle").textContent = won ? "🏆 VICTORY ROYALE!" : "انتهت مباراة باتل رويال";
+  $("overTitle").style.color = won ? "#fde047" : "#ff5555";
+  $("overStats").innerHTML = "ترتيبك: <b>#" + (r.place || "-") + "</b> من <b>" + (r.teams || "-") + "</b><br>القتلات: <b>" + (r.kills || 0) + "</b><br>العملات اللي كسبتها: <b>+" + P.paid + " 🪙</b><br>رصيدك: <b>" + SETTINGS.coins + "</b>";
+  $("againBtn").textContent = "بحث عن مباراة جديدة";
+  $("pickNextBtn").style.display = "none";
+  $("overOverlay").classList.remove("hidden");
+}
+
+
+// ================= العربيات: أبواب، شباك بيتكسر، تفجير، أصوات =================
+const CAR_HP = 600, carMeshCache = new Map();
+let carBlastFx = [], engine = null;
+const doorMesh = new Map();
+const DOORS = [{ s:-1, z:-.9, len:1.35 }, { s:1, z:-.9, len:1.35 }, { s:-1, z:.5, len:1.05 }];
+const carLocal = (c, x, z) => { const s = Math.sin(c.yaw), k = Math.cos(c.yaw); return [c.x - k*x - s*z, c.z + s*x - k*z]; };
+function carLook(c) {
+  if (c.dead) return carMeshCache.get("wreck") || carMeshCache.set("wreck", carMeshOf([.09,.08,.07], true)).get("wreck");
+  if (!c.broken) return c.mesh;
+  const key = c.color.join() + ":" + c.broken;
+  return carMeshCache.get(key) || carMeshCache.set(key, carMeshOf(c.color, false, c.broken)).get(key);
+}
+function doorOf(c) {
+  const key = c.dead ? "wreck" : c.color.join();
+  if (!doorMesh.has(key)) {
+    const col = (c.dead ? [.09,.08,.07] : c.color).map(v => v*.86);
+    doorMesh.set(key, DOORS.map(d => make(b => {
+      box(b, 0,.8,d.len/2, .09,.6,d.len-.05, col);
+      box(b, d.s*.06,1.0,d.len-.22, .05,.07,.22, [.8,.82,.85]);
+    })));
+  }
+  return doorMesh.get(key);
+}
+function near3(c) { return Math.max(0, 1 - Math.hypot(c.x-P.x, c.z-P.z)/45); }
+function breakWindow(c, seat) {
+  const bit = seat === 1 ? 1 : 2;
+  if (c.dead || (c.broken & bit)) return;
+  c.broken |= bit;
+  const q = SEATS[seat], [x, z] = carLocal(c, q.s*1.2, -q.f);
+  burst(x, c.y+1.5, z, [.6,.85,1], 30, 4.5, .7, .06);
+  const v = near3(c); if (v) { Sound.noise(.22, .35*v, 7000, 2500, "highpass"); Sound.tone(2400, 900, .14, "triangle", .12*v, .03); }
+}
+function carFx(dt) {
+  if (state !== "playing" && state !== "paused") return stopEngine();
+  let loud = 0, rev = 0;
+  for (const c of cars) {
+    const seats = [!!c.driver, false, false], lean = [false, false, false];
+    if (ride && ride.car === c) { seats[ride.seat] = true; lean[ride.seat] = ride.lean; }
+    for (const p of ridersOf(c)) { seats[p.ride.seat] = true; if (p.ride.lean) lean[p.ride.seat] = true; }
+    const was = c.seats || [false,false,false];
+    seats.forEach((on, i) => {
+      if (on !== was[i] && !c.dead) { c.door = c.door || []; c.door[i] = clock; const v = near3(c); if (v) { Sound.noise(.08, .3*v, 500, 120); Sound.noise(.1, .4*v, 380, 90, "lowpass", .65); } }
+      if (lean[i] && i) breakWindow(c, i);
+    });
+    c.seats = seats;
+    if (c.driver && !c.dead) {
+      const v = near3(c); if (v > loud) { loud = v; rev = c.driver === "me" ? Math.hypot(c.vx, c.vz) : c.flameSpeed || 9; }
+      if (c.driver !== "me" && c.last) c.flameSpeed = Math.min(26, Math.hypot(c.x-c.last[0], c.z-c.last[1])/Math.max(dt, .001));
+      c.last = [c.x, c.z];
+    }
+    // دخان العربية المضروبة أو المتفحمة
+    if (c.dead || c.hp < CAR_HP/2) {
+      c.smoke = (c.smoke || 0) + dt;
+      if (c.smoke > .12) { c.smoke = 0; burst(c.x+rnd(-.6,.6), c.y+1.5, c.z+rnd(-.6,.6), c.dead ? [.08,.08,.08] : [.45,.45,.47], 2, .7, 1.3, .22); if (c.dead && Math.random() < .5) burst(c.x, c.y+1.2, c.z, [1,.45,.06], 2, 1.4, .4, .16); }
+    }
+  }
+  setEngine(loud, rev);
+}
+function setEngine(v, speed) {
+  if (!Sound.ctx) return;
+  if (!v && !engine) return;
+  if (!engine) {
+    const o = Sound.ctx.createOscillator(), f = Sound.ctx.createBiquadFilter(), g = Sound.ctx.createGain();
+    o.type = "sawtooth"; f.type = "lowpass"; f.frequency.value = 340; g.gain.value = 0;
+    o.connect(f); f.connect(g); g.connect(Sound.out); o.start();
+    engine = { o, g };
+  }
+  const t = Sound.ctx.currentTime;
+  engine.o.frequency.setTargetAtTime(48 + speed*4.2, t, .08);
+  engine.g.gain.setTargetAtTime(v*.09*SETTINGS.masterVol*SETTINGS.sfxVol, t, .1);
+}
+function stopEngine() { if (engine) engine.g.gain.value = 0; }
+function drawDoors(c) {
+  const meshes = doorOf(c);
+  DOORS.forEach((d, i) => {
+    if (i && !brScene) return;
+    const t = c.door && c.door[i] !== undefined ? (clock - c.door[i])/.9 : 1;
+    const a = t >= 0 && t < 1 ? Math.sin(Math.PI*t)*1.15 : 0;
+    const [x, z] = carLocal(c, d.s*1.24, d.z);
+    draw(meshes[i], M4.trs(M, x, c.y, z, 0, c.yaw + Math.PI + d.s*a, 0));
+  });
+}
+function carsReset() {
+  for (const c of cars) { c.hp = CAR_HP; c.dead = false; c.broken = 0; c.seats = null; c.door = null; }
+}
+// الرصاصة لمست عربية؟
+function carShot(end, dmg) {
+  const c = cars.find(c => !c.dead && c.solids.some(q => end[0] > q.x0-.2 && end[0] < q.x1+.2 && end[2] > q.z0-.2 && end[2] < q.z1+.2 && end[1] > q.y0-.2 && end[1] < q.y1+.2));
+  if (!c || (ride && ride.car === c)) return false;
+  dmg = Math.min(60, dmg);
+  if ((inRoom() || brScene) && wsClient && wsClient.readyState === WebSocket.OPEN) netSend({ type:"car_hit", i:c.id, dmg, x:c.x, z:c.z });
+  else { c.hp -= dmg; if (c.hp <= 0) explodeCar(c, true); }
+  return true;
+}
+function explodeCar(c, offline, by) {
+  if (c.dead) return;
+  const inside = (drive && drive.car === c) || (ride && ride.car === c);
+  if (drive && drive.car === c) exitCar(); else if (ride && ride.car === c) exitRide();
+  c.dead = true; c.hp = 0; c.driver = null; c.vx = c.vz = c.lat = 0; c.flame = c.drifting = false;
+  burst(c.x, c.y+1.2, c.z, [1,.5,.06], 110, 13, 1.1, .3);
+  burst(c.x, c.y+1.5, c.z, [1,.9,.4], 60, 9, .7, .22);
+  burst(c.x, c.y+1, c.z, [.1,.1,.1], 50, 11, 1.6, .18);
+  const v = Math.max(.15, near3(c));
+  Sound.noise(1.1, .8*v, 900, 60); Sound.tone(110, 28, .9, "sawtooth", .45*v);
+  const dist = Math.hypot(P.x-c.x, P.z-c.z);
+  if (dist < 20) shake = Math.max(shake, .07);
+  const dmg = inside ? 250 : dist < 4 ? 120 : dist < 7 ? 45 : 0;
+  if (offline) {
+    for (const e of [...enemies]) { const d = Math.hypot(e.x-c.x, e.z-c.z); if (d < 7) damageFoe(e, d < 4 ? 150 : 45); }
+    if (dmg) { P.hp = Math.max(0, P.hp - dmg); P.hurt = .85; hud(); if (P.hp <= 0) end(true); }
+  } else if (!brScene && dmg && wsClient && wsClient.onmessage) {
+    // في الرومات كل لاعب بيحسب ضرره، وفي الباتل رويال السيرفر هو اللي بيحسب
+    wsClient.onmessage({ data:JSON.stringify({ type:"mp_hit", targetId:myNetId, from:by, dmg }) });
+  }
+}
+function onCarState(m) {
+  const c = cars[m.i];
+  if (!c) return;
+  if (m.reset) { c.hp = CAR_HP; c.dead = false; c.broken = 0; return; }
+  c.hp = m.hp;
+  if (m.hp <= 0) { if (m.sync) { c.dead = true; c.driver = null; } else explodeCar(c, false, m.by); }
+}
+
+// ================= شاشة التحميل =================
+const TIPS = ["استخبى ورا الحيطة قبل ما تعالج نفسك","الزون بيضيق، بص على الخريطة M","قف وانت بتضرب من بعيد، الدقة هتبقى أحسن","في الدو والتريو قرّب من صاحبك الواقع ودوس أنعش","علّم العدو لصاحبك بزر 💬","الهيدشوت بيعمل ضرر أكبر","العربية بتتفجر لو اتضربت كتير، انزل منها بدري","صندوق الإمداد فيه سنايبر وشيلد","اسمع صوت الموتور، في حد جاي عليك"];
+let loadingUntil = 0, loadTimer = 0;
+const isLoading = () => Date.now() < loadingUntil;
+function showLoading(title, ms) {
+  const pick = list => list[Math.random()*list.length|0];
+  const gun = pick([...AR_LIST, ...SG_LIST]), mapName = pick(Object.values(MAPS)).label;
+  $("loadTitle").textContent = title;
+  $("loadAd1").innerHTML = ""; $("loadAd1").append(el("small", "", "🔥 سلاح مميز"), el("i", "", "🔫"), el("b", "", gun.name));
+  $("loadAd2").innerHTML = ""; $("loadAd2").append(el("small", "", "🗺️ خريطة"), el("i", "", "🏜️"), el("b", "", mapName));
+  $("loadTip").textContent = "💡 " + pick(TIPS);
+  const box = $("loadScreen"), bar = $("loadFill");
+  box.classList.add("show"); bar.style.transition = "none"; bar.style.width = "0";
+  void bar.offsetWidth; bar.style.transition = "width " + ms + "ms linear"; bar.style.width = "100%";
+  loadingUntil = Date.now() + ms; keys = {}; firing = false;
+  clearTimeout(loadTimer); loadTimer = setTimeout(() => box.classList.remove("show"), ms);
+}
+function paintPromo() {
+  const show = state === "lobby3D" && !document.body.classList.contains("showroom-page") && !$("playHub").classList.contains("show") && $("mapPickerModal").classList.contains("hidden") && $("socPanel").classList.contains("hidden");
+  $("lobbyPromo").style.display = show ? "block" : "none";
+  if (!show) return;
+  const ads = [["🆕 جديد","أنعش صاحبك","العب دو أو تريو"],["🚗 خد بالك","العربيات بتتفجر","انزل قبل ما تولع"],["📦 باتل رويال","صندوق الإمداد","سنايبر وشيلد من السما"]];
+  const ad = ads[Math.floor(Date.now()/6000) % ads.length], box = $("lobbyPromo");
+  if (box.dataset.ad !== ad[1]) { box.dataset.ad = ad[1]; box.textContent = ""; box.append(el("small", "", ad[0]), el("b", "", ad[1]), el("span", "", ad[2])); }
+}
+setInterval(paintPromo, 400);
+
 initSocial();
 
 })();
